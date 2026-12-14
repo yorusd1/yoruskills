@@ -1,9 +1,10 @@
 # Sources and licenses
 
-This collection contains 19 individually packaged skills. Links below identify the upstream revisions used. Each third-party folder includes its license. Local adaptations remain subject to the applicable upstream terms.
+This collection contains 20 individually packaged skills. Links below identify the upstream revisions used. Each third-party folder includes its license. Local adaptations remain subject to the applicable upstream terms.
 
 | Included folders | Pinned upstream source | License and packaging |
 | --- | --- | --- |
+| `stylized-niagara-vfx` | Yoru’s own local skill | Original Unreal Niagara workflow, agent metadata, construction and review guides, Python review script and offline HTML viewer. No third-party assets or project footage are bundled. |
 | `uv-guided-texturing` | Yoru’s own local skill | The instructions, agent metadata, and two UV scripts are copied from the updated local version. No third-party license is assigned to this skill here. |
 | `blender-image-to-3d` | [Majid Manzarpour, blender-game-skills](https://github.com/majidmanzarpour/blender-game-skills/tree/f0ef29385a03de139957e6f700b801cdc00b7e29/skills/blender-image-to-3d) | MIT |
 | `blender-character-workflow` | [Bars, blender-agent-studio](https://github.com/ifBars/blender-agent-studio/tree/18330d1556e43278c125a22c6496e7e841d980d8/plugins/blender-agent-studio/skills/blender-character-workflow) | MIT |
