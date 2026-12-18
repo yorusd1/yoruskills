@@ -108,7 +108,7 @@ While filming, Studio's lighting is set to a black room and put back afterwards.
 
 `compare` prints, for each move, how far apart the two films are where either shows something, and writes `compare_<move>.mp4` (Niagara left, Roblox Studio right) and `compare_<move>.png` (five moments, then the worst one).
 
-**Open the picture. Numbers alone are not a verdict.** As a guide, from the effects this was tried on: 3 to 7 of 255 apart on average and a likeness of 0.88 to 0.95 is a match whose leftovers are edge smoothing and one-pixel sparks. Over 15 apart, or one layer plainly brighter, darker, missing or elsewhere, is a fault: `references/fixes.md` lists what each kind of difference has meant so far and how to find which layer it is. Fix, build, push, film again. Say plainly to the person what still differs; never call it identical because the numbers are small.
+**Open the picture. Numbers alone are not a verdict.** As a guide, from the effects this was tried on: 3 to 7 of 255 apart on average and a likeness of 0.88 to 0.95 is a match whose leftovers are edge smoothing and one-pixel sparks. Through the full turn, an effect whose materials read the camera measures worse in the moments those layers carry (one such effect: 10 apart over the whole turn, 4 to 6 in the moments without them). `look` and `build` name those layers, and `references/limits.md` says why. Over 15 apart, or one layer plainly brighter, darker, missing or elsewhere, is a fault: `references/fixes.md` lists what each kind of difference has meant so far and how to find which layer it is. Fix, build, push, film again. Say plainly to the person what still differs; never call it identical because the numbers are small.
 
 ### 5. Show the person
 
@@ -137,6 +137,8 @@ run:play()
 ## Honest limits
 
 It records one take: the effect plays back exactly as it was, every time. What reacts to the game while it runs (a beam that ends where it hits, particles that collide with the map) is recorded as it was in Unreal. Ribbons, light renderers, distortion and anything that reads the screen behind it are not taken over, and `look` says so for each layer it finds. Nor is the project's post-processing (bloom, exposure, colour grading): the take is the effect alone. The whole list, with what to do instead, is `references/limits.md`. Tell the person which of them their effect touches before they count on the result.
+
+A material that reads where the camera is (camera vector, camera position, fresnel) is recorded as the review camera saw it. Shapes it turns to the camera stay turned to that one camera, so from other sides they thin out. The tool names every such layer.
 
 ## Files
 

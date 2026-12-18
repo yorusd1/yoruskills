@@ -82,5 +82,6 @@ A moment that is black in both films is left out of the numbers: two black pictu
 ## 5. What it was tried on
 
 - Unreal's own `SimpleExplosion` template (two sprite layers and 80 translucent mesh particles): 118 frames, 6.3 of 255 apart on the still camera and 6.5 on the full turn, likeness 0.89 and 0.88. What is left is edge smoothing, one-pixel sparks, and the bright middle where additive puffs overlap.
-- The first run of the same effect was 34 apart: every sprite was four to six times too dark. The comparison caught it, the cause was the front-face rule above, and it is fixed in the plugin. That is the tool working as meant.
+- A stylized effect of eleven mesh layers, 42 frames, whose materials bend strips into rings of stones and turn thin sparks to the camera: 5.5 of 255 apart on the still camera, likeness 0.92 (7.8 and 0.85 before each picture was sized by what the camera sees, which also halved the kit from 132 pages to 66). On the full turn 10.0 apart and 0.80 over all: 4 to 6 apart and 0.88 to 0.95 once the main shapes are up, up to 40 apart in the first moments, which are only those camera-turned sparks seen from the side.
+- The first run of `SimpleExplosion` was 34 apart: every sprite was four to six times too dark. The comparison caught it, the cause was the front-face rule above, and it is fixed in the plugin. That is the tool working as meant.
 - Windows 11, Unreal 5.8, Roblox Studio 0.751. Other engine versions build the same source but were not run.
