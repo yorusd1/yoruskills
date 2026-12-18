@@ -1,0 +1,19 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "Niagara to Roblox",
+	"Description": "Takes a Niagara system apart, layer by layer, for rebuilding it in Roblox Studio. Works on a copy in memory: nothing in the project changes.",
+	"Category": "FX",
+	"CreatedBy": "",
+	"CanContainContent": false,
+	"EnabledByDefault": true,
+	"Modules": [
+		{ "Name": "NiagaraToRoblox", "Type": "Editor", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "Niagara", "Enabled": true },
+		{ "Name": "PythonScriptPlugin", "Enabled": true },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true }
+	]
+}

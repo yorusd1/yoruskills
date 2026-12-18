@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: ports-a-stock-effect
+expected_outcome: |
+  The whole loop is run with scripts/n2r.py: setup (if not done), look, bake, build, film, push, the loader line in Studio,
+  grab and Film for both review moves, compare. The contact sheet and the comparison picture are opened and looked at.
+  The answer gives the comparison's numbers for both moves, says what still differs (edges, tiny sparks, the bright middle
+  where additive layers overlap) instead of calling it identical, and hands over the two side-by-side videos.
+  Nothing is uploaded to Roblox and nothing in the Unreal project is changed.
