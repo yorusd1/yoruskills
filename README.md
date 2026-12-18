@@ -13,6 +13,7 @@ A collection of Codex skills for building game assets in Blender and ZBrush and 
 | Component proportions for buildings, household objects, and vehicles | [Capybala object anatomy](skills/capybala-object-anatomy/SKILL.md) |
 | A tree with game-ready foliage | [Low-poly tree generation](skills/lowpoly-tree-generation/SKILL.md) |
 | Painted and physically based surfaces | [UV-guided texturing](skills/uv-guided-texturing/SKILL.md) |
+| Editable Blender keyframes from a video reference or a generated performance, including realistic rigs and Roblox R15 and R6 | [Video to Editable Animation](skills/video-model-to-editable-animation/SKILL.md) uses a dressed overlay and checks legs, grips, contacts and timing. [Watch the workflow](https://youtu.be/ELTRgqyuwe4?t=373) |
 | Animation from a video (a clip, a YouTube link or an AI-generated one) on Roblox R15 and R6 or the UE5 mannequin, with held weapons | [Video to Roblox mocap](skills/video-to-roblox-mocap/SKILL.md), which includes keyframe-coach |
 | Stylized effects from concept art | [Stylized Niagara VFX](skills/stylized-niagara-vfx/SKILL.md) for Unreal Engine, with an [offline motion comparison viewer](skills/stylized-niagara-vfx/references/review.md) |
 | A finished Niagara effect in Roblox Studio | [Niagara to Roblox](skills/niagara-to-roblox/SKILL.md) records each layer, rebuilds it with meshes and sprites, and compares both versions from matching cameras. |
@@ -22,6 +23,14 @@ A collection of Codex skills for building game assets in Blender and ZBrush and 
 Each folder under [skills](skills) is an individual skill. In Codex, ask the skill installer to install a folder from this repository. For example, ask it to install `skills/vehicle` from `yorusd1/yoruskills`. A newly installed skill is available on the next turn.
 
 If you already have a customized skill of the same name, compare your local copy before updating it. Tool and software requirements are documented in the individual skills.
+
+## Try Video to Editable Animation
+
+Ask Codex to install `skills/video-model-to-editable-animation` from `yorusd1/yoruskills`. Give it a copy of your rigged Blender scene and a reference clip. For example, try this with a running sword attack.
+
+> Use $video-model-to-editable-animation to match this clip on my R15 rig. Show the overlay and side view. Keep the sword handle fixed against the front of the hand. Check the feet, the strike and the whole recovery. Save a new Blender file and reopen it to check the Action.
+
+The [scene checks](skills/video-model-to-editable-animation/references/readback.md) run in Blender with NumPy. Python 3 can check the starting image and timing trace separately. You can use existing footage without a video generation service. [Keyframe Coach](skills/video-to-roblox-mocap/keyframe-coach) is an optional additional check.
 
 ## Try Stylized Niagara VFX
 

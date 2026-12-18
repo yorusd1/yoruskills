@@ -1,0 +1,4 @@
+interface:
+  display_name: "Video to Editable Animation"
+  short_description: "Fit Blender actions and check contacts and continuity"
+  default_prompt: "Use $video-model-to-editable-animation to reconstruct the approved performance on the dressed rig. Reopen it and check motion through each contact, landing and transition."
