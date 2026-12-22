@@ -1,11 +1,12 @@
 # Yoru Skills
 
-A collection of Codex skills for building game assets in Blender and ZBrush and creating visual effects in Unreal Engine. The collection pairs modeling workflows with Yoru’s UV-guided texturing skill.
+A collection of Codex skills for building game assets in Blender and ZBrush and creating visual effects in Unreal Engine. It also covers interactive game interfaces. The collection pairs modeling workflows with Yoru’s UV-guided texturing skill.
 
 ## Choose a workflow
 
 | Asset | Start with |
 | --- | --- |
+| Game menus, HUDs and animated titles | [Yoru Game GUI](skills/yoru-game-gui/SKILL.md) covers concept art, editable layers and live controls. Try the three looks and three motion styles in the offline lab. |
 | A character or creature from a reference | [Blender image to 3D](skills/blender-image-to-3d/SKILL.md), [Model characters](skills/model-characters/SKILL.md), or [ZBrush character and creature](skills/scenario-zbrush-character-creature/SKILL.md) |
 | A modular level or building kit | [Environment artist](skills/environment-artist/SKILL.md) |
 | A car, van, or truck | [Vehicle](skills/vehicle/SKILL.md) |
@@ -23,6 +24,14 @@ A collection of Codex skills for building game assets in Blender and ZBrush and 
 Each folder under [skills](skills) is an individual skill. In Codex, ask the skill installer to install a folder from this repository. For example, ask it to install `skills/vehicle` from `yorusd1/yoruskills`. A newly installed skill is available on the next turn.
 
 If you already have a customized skill of the same name, compare your local copy before updating it. Tool and software requirements are documented in the individual skills.
+
+## Try Yoru Game GUI
+
+Ask Codex to install `skills/yoru-game-gui` from `yorusd1/yoruskills`. Choose a visual style and a motion independently. For example, try a paper inventory with an orbiting selection.
+
+> Use $yoru-game-gui to design a relic inventory for my Roblox game. Use Paper pixel for the art and Orbit for the selection. Show me one concept and wait for my pick. Then separate the art, make Equip work and let me toggle the scenery while the menu opens.
+
+Open [the lab](skills/yoru-game-gui/assets/lab.html) locally in a browser to try the combinations offline. Press **R** to replay the motion and **B** to hide the scenery. For concept art, use your preferred image model or your own artwork. The optional [Nano Banana 3 helper for the Google API](skills/yoru-game-gui/references/google.md) uses Node.js 20 or newer and previews the request locally by default.
 
 ## Try Video to Editable Animation
 

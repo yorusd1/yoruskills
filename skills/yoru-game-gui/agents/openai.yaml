@@ -1,0 +1,4 @@
+interface:
+  display_name: "Yoru Game GUI"
+  short_description: "Build layered game menus and animate each part"
+  default_prompt: "Use $yoru-game-gui to design a live inventory in the futuristic style with paper motion and show it with and without the world."
