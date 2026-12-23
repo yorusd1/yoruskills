@@ -1,0 +1,46 @@
+# Image briefs and seam checks
+
+## Full-body design turnaround
+
+Create these images before modeling a new outfit. Use the selected stock rig guide and the approved reference-based or original character design. Establish the full-length front, then use it to anchor the left-facing profile, right-facing profile and back. Use the rig guide’s neutral pose (a relaxed R15 A-pose or the straight classic R6 pose), orthographic framing, the same pixels per stud and the same ground line. Name views by the direction the character faces. Keep straps, pockets and insignia on their anatomical side. Inspect neckline, sleeve opening, waist, hem and footwear at the same heights across views. Save the four approved images. A contact sheet can show them together to the texture artist.
+
+> Show [character] head to toe on the selected classic block Roblox body, facing [direction]. Match the approved pose, proportions, face height and outfit palette. Show how [collar, cuff or belt] attaches and how far it projects in this view. Keep the [character’s left/right] detail visible wherever this angle exposes it. Use diffuse light, a plain background and [chosen visual style, material response and edge treatment].
+
+Use the turnaround to fit and review the body and garment forms. A separate close-up packet supplies the head reconstruction images. A body turnaround describes the design in 3D space. A UV layout locates each texel on the surfaces of the finished model.
+
+## Paint the final body and clothes
+
+Use the method from the **uv-guided-texturing** skill when available. The following steps also work with an editor that can export UVs and a model that can edit images.
+
+1. **Build the guides from the saved mesh.** Finish the fit, rounded rims, thickness and garment splits. Read evaluated per-corner UVs and physical face adjacency for every body segment and garment sharing a sheet. Reconcile the face counts with the saved geometry. Check that islands have finite, nonzero area, enough interior texels and gutters at the intended resolution, and no positive-area overlap. Give distinct solid pieces independent UV space unless shared paint was explicitly requested. Use a round checker across the block shoulders, cuffs and curved motifs to catch stretching or mirroring.
+2. **Export two registered images per atlas.** Use the same canvas, aspect ratio, scale and island orientation for the shaded UV layout and edge guide. Include the chest and shoulder tops, cap faces exposed in a bend, undersides, inner collar, cuff returns and narrow bevels. Key exposed convex turns and recessed folds in a legend and mark both UV copies of a split physical edge. Keep smooth joins and triangulation diagonals quiet. Save a separate transparent wire from the final mesh for inspection. The UV skill’s optional Blender guide exporter suits closed faceted pieces with a unique atlas. For smooth skin or open cloth, export the same guides from the character’s UV tools.
+3. **Send one image edit per sheet.** Supply the layout as the target, the registered edges as a placement guide, and the approved outfit turnaround as the design reference. Keep a close-up if it resolves a specific feature. Carry forward the agreed material finish and edge treatment. If either is undecided, clarify the desired material layers and edge style before painting. Keep exposed skin, folds and fine linework consistent with the approved face and clothing. Record the exact prompt, input order, model/version when available, dimensions and untouched output. [Image provider options](image-providers.md)
+4. **Check the raw paint on the real mesh.** Overlay the exported wire on the untouched paint and check each small island. On the character, follow a stripe, scar or placket across both sides of a seam. Inspect the outer highlight and inner shadow on the same cuff, the top of the chest at the collar, and the elbow cap when bent. Check handedness and corner softness at gameplay distance and in a close-up. Keep the first pass. If a detail lands on the wrong face, clarify the guide and edit that atlas again. If an accurate painted motif distorts only on the model, fix its UVs and regenerate the affected guide and paint. Keep registration and gutter bleed separate from the model’s brushwork. Save the guide, raw atlas and a matching on-mesh view together.
+
+**Example body or clothing atlas prompt**
+
+> Edit image 1 into the flat sRGB base color for [named body segments or garments]. Preserve every island’s position, scale and orientation. Image 2 marks [convex turns], [recessed folds] and [paired seam landmarks]. Image 3 shows the approved costume from four directions. Carry [specific asymmetric motif] across [named joint or neighboring pieces]. Paint the tops and inner returns with the material that actually wraps there. Use [base, cool shadow and warm midtone], soft turns at the corners and short tapered lines at real folds or muscle divisions. Match the width and rhythm of [edge accent] in the design. Extend local paint into the gutters. Return only the finished atlas at the target aspect ratio, free of guide ink, labels and cast shadows.
+
+For a revision to approved paint on unchanged UVs, edit the accepted atlas in place as the target and supply the registered guide and design. If geometry or UVs change, export fresh guides for the affected sheets. Keep the original pass available for comparison.
+
+### Repair color at a moving joint
+
+If a colored line appears only when a joint bends, inspect the two cap faces exposed by the bend and their islands in the raw paint. A little background color can survive antialiasing even when the island interior passed its coverage check. Replace contaminated boundary texels with clean neighbors inside the same island, protecting thin details. Extend that repaired paint into the gutter and repeat the original pose.
+
+Trace the actual garment around the joint. At the waist of one layered outfit the back cap needed overshirt fabric, while the front of the very same cap needed the ivory T-shirt. Sample the corresponding front edge separately for each torso segment. Check the UV direction on both caps before transferring the samples. For details on a rolled cuff, project the approved motif onto the outward-facing curve and orbit it to verify its placement.
+
+For a revision, keep a capture of the pose and angle that exposed the problem and repeat it after the fix. Keep the source reference image with the edit request if its original path points to a temporary clipboard file.
+
+## Character head packet
+
+Generate a separate head packet for each identity. A single design reference is a good starting point when the face or hair repeatedly drifts. Add a view only if it supplies missing information, such as the ear under a cap or the hair silhouette at the nape. Prefer orthographic views with the face printed around the rounded block. Decide the back view using silhouette, hairline and headwear.
+
+> Make a turnaround of [character]'s complete head, hair and [headwear] on a gently rounded classic Roblox block head. Use [face/expression], [recognizable hairline and lock groups], [headwear landmarks] and [skin and hair palette] from the approved character concept. Deliver straight front, nose pointing left, nose pointing right, and straight back at equal scale. Keep lighting diffuse, expression constant, camera level and the jaw at a common baseline. Crop below the jaw. Leave room for all hair tips and ears. Use a clean background for extraction. Keep every head separate, with clear gutters and no text.
+
+If the chosen model produces a sheet, export four individual lossless PNGs. If it generates only one image per request, condition each next view on the approved head and common framing guide. Keep one consistent pixel scale per stud when extracting. A tight crop of each view resized independently changes apparent width and hair height. Only use alpha from the service when it is genuine; preserve thin dark and blond strands when extracting a solid background.
+
+**Handoff** one directory containing `front.png`, `facing-left.png`, `facing-right.png` and `back.png`, plus the neutral expression, front direction and intended jaw baseline. The same packet works for a manual handoff or a user-chosen 3D API run by the agent. For the API route, check which views the endpoint accepts. When it accepts only one image, use the approved front or a requested three-quarter reference; when it accepts multiple views, map each filename to the provider's documented camera convention. Retrieve textures alongside the exported mesh. If a textured head is already supplied, proceed directly to inspection and fitting.
+
+## Diagnose a shiny patch
+
+Compare the unlit albedo with two rendered camera angles. A bright mark visible in the unlit image is painted into the map. A moving hotspot indicates the material or lighting. Treat each cause separately. On a dark lock, replace a narrow silver streak with a softer value in the local hair hue. On skin, protect face ink, eyes and highlights intentionally drawn into the eyes. Check representative cheek-to-arm and cheek-to-neck samples both before and after, and compare them under the same camera and light.

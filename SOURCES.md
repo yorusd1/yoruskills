@@ -1,13 +1,16 @@
 # Sources and licenses
 
-This collection contains 23 individually packaged skills. Links below identify the upstream revisions used. Each third-party folder includes its license. Local adaptations remain subject to the applicable upstream terms.
+This collection contains 26 individually packaged skills. Links below identify the upstream revisions used. Each third-party folder includes its license. Local adaptations remain subject to the applicable upstream terms.
 
 | Included folders | Pinned upstream source | License and packaging |
 | --- | --- | --- |
 | `yoru-game-gui` | Yoru’s own local skill | Original game interface workflow, offline practice menu, prompt builder and optional Google image helper. The package includes no API keys or showcase game files. |
-| `video-model-to-editable-animation` | Yoru’s own local skill | Original overlay and keyframing workflow, rig and combat guides, six validation scripts and continuity tests. Keyframe Coach is optional and remains in the separate mocap package. No footage, rigs, game files or third-party models are included. |
+| `video-model-to-editable-animation` | Yoru’s own local skill | Original overlay and keyframing workflow, rig and combat guides, six validation scripts and continuity tests. Keyframe Coach is optional and has its own folder here. No footage, rigs, game files or third-party models are included. |
 | `stylized-niagara-vfx` | Yoru’s own local skill | Original Unreal Niagara workflow, agent metadata, construction and review guides, Python review script and offline HTML viewer. No third-party assets or project footage are bundled. |
 | `niagara-to-roblox` | Yoru’s own local skill | Unreal Editor plugin source, Python tools, Luau player, Studio preview, optional uploader and evaluation cases. No engine binaries, project files, effects or texture packs are bundled. |
+| `roblox-anime-character` | Yoru’s own local skill | Original workflow, reference guides, Blender and Python scripts, two Luau scripts and one muscular R15 body modeled for this skill. No 3D generator output, third-party models, game files or API keys are included. |
+| `roblox-anime-wardrobe` | Yoru’s own local skill | Original workflow, reference guides, a Studio rig capture script, a matte GLB helper and an optional Replicate image helper. No pictures, character files or API keys are included. |
+| `keyframe-coach` | [Guilherme Mateus, keyframe-coach](https://github.com/Guilherme-M-Mateus/keyframe-coach/tree/9d21312d4984f78188b7317df74c1890f64df812/skills/keyframe-coach) | MIT, copied unchanged with its license. The same version is bundled inside `video-to-roblox-mocap`. |
 | `uv-guided-texturing` | Yoru’s own local skill | The instructions, agent metadata, and two UV scripts are copied from the updated local version. No third-party license is assigned to this skill here. |
 | `blender-image-to-3d` | [Majid Manzarpour, blender-game-skills](https://github.com/majidmanzarpour/blender-game-skills/tree/f0ef29385a03de139957e6f700b801cdc00b7e29/skills/blender-image-to-3d) | MIT |
 | `blender-character-workflow` | [Bars, blender-agent-studio](https://github.com/ifBars/blender-agent-studio/tree/18330d1556e43278c125a22c6496e7e841d980d8/plugins/blender-agent-studio/skills/blender-character-workflow) | MIT |

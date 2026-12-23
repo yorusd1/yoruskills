@@ -7,6 +7,9 @@ A collection of Codex skills for building game assets in Blender and ZBrush and 
 | Asset | Start with |
 | --- | --- |
 | Game menus, HUDs and animated titles | [Yoru Game GUI](skills/yoru-game-gui/SKILL.md) covers concept art, editable layers and live controls. Try the three looks and three motion styles in the offline lab. |
+| An original anime character for Roblox, from a picture or an idea | [Roblox anime character](skills/roblox-anime-character/SKILL.md) goes from concept art to a rigged R15 character in nine steps. Tested so far on one full blocky R15 character. See its [honest limits](skills/roblox-anime-character/README.md#honest-limits). |
+| Clothes and heads for blocky Roblox characters | [Roblox anime wardrobe](skills/roblox-anime-wardrobe/SKILL.md) |
+| Cleaner keyframe animation for a game | [Keyframe Coach](skills/keyframe-coach/SKILL.md) by Guilherme Mateus |
 | A character or creature from a reference | [Blender image to 3D](skills/blender-image-to-3d/SKILL.md), [Model characters](skills/model-characters/SKILL.md), or [ZBrush character and creature](skills/scenario-zbrush-character-creature/SKILL.md) |
 | A modular level or building kit | [Environment artist](skills/environment-artist/SKILL.md) |
 | A car, van, or truck | [Vehicle](skills/vehicle/SKILL.md) |
@@ -24,6 +27,16 @@ A collection of Codex skills for building game assets in Blender and ZBrush and 
 Each folder under [skills](skills) is an individual skill. In Codex, ask the skill installer to install a folder from this repository. For example, ask it to install `skills/vehicle` from `yorusd1/yoruskills`. A newly installed skill is available on the next turn.
 
 If you already have a customized skill of the same name, compare your local copy before updating it. Tool and software requirements are documented in the individual skills.
+
+## Try Roblox Anime Character
+
+This one is made for Claude Code. Copy `skills/roblox-anime-character` into your Claude skills folder. It needs Blender 4.2 or newer and Python. Bring any image model for the concept, the paint and the face.
+
+> Use roblox-anime-character. Make me a character from this picture.
+
+It asks five things first: R15 or R6, muscular or blocky, how close to your picture in percent, the painting style and the image model. You approve the concept before anything is modeled.
+
+What was tested: one full blocky R15 character went through every step. A full muscular character, a full R6 character, the blink and the Roblox Studio script have not been tested yet. The [README](skills/roblox-anime-character/README.md) covers setup and limits.
 
 ## Try Yoru Game GUI
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox Character Workshop"
+  short_description: "Build reference-based or original Roblox characters in two ways"
+  default_prompt: "Use $roblox-anime-wardrobe to make a Roblox character and help me choose the design intent, method, rig, visual style and clothing depth."
