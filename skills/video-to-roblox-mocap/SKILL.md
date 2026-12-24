@@ -1,6 +1,6 @@
 ---
 name: video-to-roblox-mocap
-description: Turn a video of a person moving (a YouTube link, a phone clip, or an AI-generated clip of a mannequin) into game animation on Roblox R15, Roblox R6, both, and/or Epic's UE5 mannequin, with RGB MoCap (single-camera motion capture; ExMR body-and-hands model, SAM 3.1 tracking) and keyframe-coach's polish and audit built in. Covers setting RGB MoCap up, the R6 60/50 standard, fixing twitches, teleports, frame skips, foot slide and body flips, held weapons that point where the video's do (swords cutting edge first, never through the body, steady guns, magazine reloads), and clean transparent renders. Use it whenever someone wants mocap from a video, animations for Roblox or Unreal from a reference clip or dance, to retarget a capture onto R15 or R6, to put a weapon in a captured hand, or to fix a captured animation that jitters, slides or clips, even if they never say "RGB MoCap" or "mocap".
+description: Turn a video of a person moving (a YouTube link, a phone clip, or an AI-generated clip of a mannequin) into game animation on Roblox R15, Roblox R6, both, and/or Epic's UE5 mannequin, with RGB MoCap (single-camera motion capture; ExMR body-and-hands model, SAM 3.1 tracking) and keyframe-coach's polish and audit built in. Covers setting RGB MoCap up, R6 limbs whose tops act as elbows and knees (or the older 60/50 rule), fixing twitches, teleports, frame skips, foot slide and body flips, held weapons that point where the video's do (swords cutting edge first, never through the body, steady guns, magazine reloads), and clean transparent renders. Use it whenever someone wants mocap from a video, animations for Roblox or Unreal from a reference clip or dance, to retarget a capture onto R15 or R6, to put a weapon in a captured hand, or to fix a captured animation that jitters, slides or clips, even if they never say "RGB MoCap" or "mocap".
 ---
 
 # Video to Roblox mocap
@@ -54,10 +54,11 @@ are gigabytes), and `<take>`, a short name for the clip.
    "person", static camera, flat floor, foot locks. Add `--camera moving` for a panning camera, `--model flowhmr` for
    the other model. Retries by itself when RGB MoCap's Resource Safety stops a job for memory.
 4. **Bake:** `python -P mocap.py bake <ws> <take>`. Puts the take on the plain R15 and R6 (the keyer), polishes R15
-   (weight shifts, a gentle spiral and overlap, every planted sole held to its spot), and bakes the R6 standard
-   (below). If the body tips over (rolls, flips, cartwheels, prone, lying down) add `--lying legs` or
-   `--lying arms` (`--tilt 35,60` for prone and acrobatics, `50,75` for a roll in a run): without it R6's block limbs
-   come off the hips when the body lies down.
+   (weight shifts, a gentle spiral and overlap, every planted sole held to its spot), and works R6 out from it with the
+   rule below. Its last lines say how far each top travels, how deep blocks sit in each other and that the saved file
+   is what was meant: read them. `--r6 share` keeps the older 60/50 rule instead; only with that one, add
+   `--lying legs` or `--lying arms` when the body tips over (rolls, flips, cartwheels, prone): `--tilt 35,60` for prone
+   and acrobatics, `50,75` for a roll in a run.
 5. **Mannequin:** `python -P mocap.py mannequin <ws> <take>`: RGB MoCap's own retarget onto Epic's Manny, as FBX.
 6. **Figures or weapon:**
    - Unarmed: `python -P mocap.py figures <ws> <take>` (`--follow` when the person travels across the frame).
@@ -85,13 +86,28 @@ R6 feet slide far less; FlowHMR lies flat in a prone where ExMR propped the tors
 matters, capture both (`--model exmr` and `--model flowhmr` into two takes) and compare strips of the video over each
 (`workspace/work/mocap/kling/strip.py`). "The best" is per take.
 
-## The R6 standard (legs 60%, arms 50%)
+## The R6 rule: the tops are the elbows and knees
 
-Roblox R6 limbs are single 1 x 2 x 1 blocks with no knee or elbow, so a straight retarget looks stiff, the blocks
-turning in place. The standard fakes the joint by sliding: each leg's top moves 60% of the way from the hip toward
-the R15 knee and each arm's top 50% from the shoulder toward the R15 elbow, then the block aims at the R15 ankle or
-wrist. The tops don't stay glued to the torso, the torso keeps its captured motion, and feet stay locked in their
-contacts. The limbs are Roblox's own square blocks, measured off its R6 mannequin. Details: references/rigs-and-r6.md.
+Roblox R6 limbs are single 1 x 2 x 1 blocks with no knee or elbow. The way to make them read as bending is to move the
+**top** of the block off the shoulder or hip and let it stand where the elbow or knee would be. The bake does it from the
+finished R15, joint by joint:
+
+| In the R15 | On the R6 |
+|---|---|
+| a joint is only slightly bent | the limb stays straight, its top stays where it is |
+| the elbow bends further | the top of the arm goes down and back |
+| the elbow straightens | it goes back up, and forward past the shoulder |
+| the knee bends and lifts | the top of the leg goes forward and up |
+| the knees bend in a crouch | the tops go forward and the torso comes down |
+
+It isn't done with a fixed percentage. Under 35 degrees at the elbow and 45 at the knee nothing moves. From there the
+top heads for the place where it would stand in fully for the joint, and it goes further with every degree: 80% of
+that way in a tight guard or a deep knee. The body rises until slightly bent legs are nearly straight under it, what
+the top doesn't go back the fist or foot goes further out, and blocks that would sit in each other turn a little until
+they fit. A block never copies the forearm's turn about its own line (it would spin in a fast punch), and no limb
+hangs in the air beside the torso. `bake --much 0.8` sets how far the tops go (1 = all the way, 0 = not at all),
+`--straight 35,45` from which bend. The older rule (legs 60%, arms 50%) is still there: `bake --r6 share`. Details,
+numbers and the reasons: references/rigs-and-r6.md.
 
 ## Held weapons, in one paragraph
 
@@ -109,6 +125,15 @@ The bar, in Roblox terms: no teleports, no twitches, no frame skips, no body sna
 float, and nothing through the body. A hand a little through a prop is fine. What runs (and how to read each number):
 references/checks.md.
 
+- **Human limits, always, before anyone sees the take:** every joint of every body in every frame against what a person
+  can do (`scripts/human_limits.py`). It runs by itself after a bake, on the figures, after the weapon pass and in
+  `check`; run it by hand on anything keyed or changed later: `blender -b --factory-startup "scene.blend"
+  --python-exit-code 1 -P scripts/human_limits.py --`. A joint reported as BROKEN means the take isn't finished, however
+  well hands, feet and blade hit their marks. How to fix one: references/human-limits.md.
+- **Twitches, on anything keyed or changed by hand:** `scripts/twitch_check.py`, run the same way, finds limbs that snap
+  from one pose to the next, flick aside for one frame, or whose curve runs wild between two frames where no still
+  shows it. A bake keys every frame, so there it says what the capture did; `check` prints it. How to cure each:
+  references/twitches.md.
 - `python -P mocap.py check <ws> <take>`: the keyer's clip and jump checks (pieces through each other, teleports,
   sharp frame-to-frame jumps) and keyframe-coach's audit (foot slide, floor contact, interpolation) on every scene.
 - On weapon takes, `stab-check.json` (frames with the blade or barrel inside the body, measured on the saved scene,
@@ -132,6 +157,8 @@ render it and look.
 
 - references/setup.md: installing and checking RGB MoCap, its models, SAM 3.1, AMD cards, Blender, ffmpeg.
 - references/capture.md: getting a usable clip (YouTube, AI video prompts), the capture's options, when it fails.
-- references/rigs-and-r6.md: the plain rigs, the keyer, the R6 standard, bodies that tip over, Roblox export.
+- references/rigs-and-r6.md: the plain rigs, the keyer, the R6 rule and the older one, tipping bodies, Roblox export.
 - references/weapons.md: the weapon model's conventions, every option of the weapon pass, what each fix fixed.
+- references/human-limits.md: how far every joint goes, the poses that break most often, and how to fix one.
+- references/twitches.md: snaps, flicks and wobbles between the frames: what makes them and how to cure each.
 - references/checks.md: every check, its numbers, and what to do about each.

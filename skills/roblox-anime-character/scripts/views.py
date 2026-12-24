@@ -8,10 +8,12 @@
                      painted the picture on the material, no light
                      lit     the picture (or the colour) with one soft sun
                      ids     every piece in a plain colour of its own; ids.json says which is which
+                     wire    clay with every triangle drawn on it
 --turn 8             eight pictures, once round, in one sheet
 --pose kick          one or more of guard, run, kick, crouch, reach, twist (or all): front, both sides and back in one sheet a pose
---holes              looks at every pose from all round and names each place where one sees through a piece from its inside, or bare background at a joint; and, as
-                     the character stands, each piece of clothing the body comes through and how far (hair is left out: its roots stand in the head)
+--holes              looks at every pose from all round and names each place where one sees through a piece from its inside, or bare background at a joint; skin that
+                     comes out between two clothed parts; and pieces that lie in one plane, which flicker in a game. Then, as the character stands, each piece of
+                     clothing the body comes through and how far (hair is left out: its roots stand in the head), and every gap in the hair where sky or skin shows
 Writes <mode>_sheet.png (see-through where nothing is) and <mode>_front.png, _left, _back, _right; <mode>_turn.png; <mode>_pose_<name>.png.
 
 It draws with common.py's own picture maker, on the processor: Blender's fast engines (Workbench, EEVEE) want a graphics card and a display and fail on
@@ -61,7 +63,7 @@ def part_of(name):
 
 def gather(only=None):
     """All pieces that would be rendered, as plain arrays (see common.draw)."""
-    P, N, piece, colour, uv, image, images, names, inner = [], [], [], [], [], [], [], [], []
+    P, N, piece, colour, uv, image, images, names, inner, dressed = [], [], [], [], [], [], [], [], [], []
     graph = bpy.context.evaluated_depsgraph_get()
     hidden = {o.name for c in bpy.data.collections if c.hide_render for o in c.all_objects}
     for o in kit.pieces():
@@ -106,6 +108,7 @@ def gather(only=None):
         s = slice(None, None, -1) if flip else slice(None)
         P.append(tp[:, s]), N.append(tn[:, s]), uv.append(tu[:, s]), colour.append(col), image.append(im), piece.append(np.full(n, len(names)))
         names.append(o.name)
+        dressed.append("__" not in o.name and {q.material.name.split(".")[0] for q in o.material_slots if q.material} <= {"trousers", "shoe"})      # the grey body's own trousers
         e.to_mesh_clear()
     if not names:
         common.fail("nothing to draw: the file has no meshes in the collections BODY and OUTFIT")
@@ -120,7 +123,7 @@ def gather(only=None):
         pics.append(np.round((b[..., :3] if p.channels > 2 else b[..., :1].repeat(3, 2)).clip(0, 1) * 255).astype(np.uint8))
     f = lambda x: np.concatenate(x)
     N = f(N)
-    m = {"P": f(P), "N": N / np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9), "piece": f(piece), "colour": f(colour), "uv": f(uv), "image": f(image), "images": pics, "names": names, "inner": f(inner),
+    m = {"P": f(P), "N": N / np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9), "piece": f(piece), "colour": f(colour), "uv": f(uv), "image": f(image), "images": pics, "names": names, "dressed": A(dressed), "inner": f(inner),
          "part": [part_of(n) for n in names], "ids": common.paint_order(len(names))}
     known = {p for t in common.RIGS.values() for p, *_ in t}
     odd = [n for n, p in zip(names, m["part"]) if p not in known]
@@ -232,38 +235,187 @@ def holes(m, poses, k=90):
     return found
 
 
-def through(m, k=50, grain=0.04):
-    """Where the body shows outside a piece that should lie over it: from every seen spot of the body a look straight inward; what meets the outer side of a piece there
-    has come through it. Gives rows (body part, piece, size in square studs, how far out, place)."""
-    from mathutils import Vector
-    from mathutils.bvhtree import BVHTree
-    body, cloth = A(["__" not in n for n in m["names"]]), A(["__" in n and not re.search("hair|lock|brow|lash", n.split("__")[1], re.I) for n in m["names"]])
-    t = np.nonzero(cloth[m["piece"]] & ~m["inner"])[0]
-    if not len(t) or not body.any():
-        return []
-    tree = BVHTree.FromPolygons(m["P"][t].reshape(-1, 3).tolist(), np.arange(len(t) * 3).reshape(-1, 3).tolist())
-    near_by = {(n, n) for n in m["part"]}                                       # a piece lies over its own body part and the next ones, but no belt over a hand
-    for n, (up, joint) in {n: (u, j) for t_ in common.RIGS.values() for n, u, j, *_ in t_}.items():
-        if up and "Shoulder" not in joint:
-            near_by |= {(n, up), (up, n)}
-    P = m["P"].reshape(-1, 3)
-    mid, W = (P.min(0) + P.max(0)) / 2, unit(np.cross(m["P"][:, 1] - m["P"][:, 0], m["P"][:, 2] - m["P"][:, 0]))
-    size, spots = int(np.linalg.norm(P - mid, axis=1).max() * 2 * k) + 20, {}
-    for up in (0, 40, -40):
+def seen_spots(P, want, k=50, grain=0.04, ups=(0, 40, -40)):
+    """Places spread over every surface that is seen from somewhere, once each: (points, their triangles). want: which triangles count."""
+    Q = P.reshape(-1, 3)
+    mid, W = (Q.min(0) + Q.max(0)) / 2, unit(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]))
+    size, spots = int(np.linalg.norm(Q - mid, axis=1).max() * 2 * k) + 20, {}
+    for up in ups:
         for az in range(0, 360, 45):
             right, high, toward = common.eye(az, up)
             x0, y0 = size / 2 - mid @ right * k, size / 2 + mid @ high * k
-            seen, near = common.scan(x0 + m["P"] @ right * k, y0 - m["P"] @ high * k, m["P"] @ toward, size, size)
+            seen, near = common.scan(x0 + P @ right * k, y0 - P @ high * k, P @ toward, size, size)
             r, c = np.nonzero(seen >= 0)
             f = seen[r, c]
-            q = body[m["piece"][f]] & ~m["inner"][f] & (W[f] @ toward > 0.05)
+            q = want[f] & (W[f] @ toward > 0.05)
             r, c, f = r[q], c[q], f[q]
             at = right * ((c + 0.5 - x0) / k)[:, None] + high * ((y0 - r - 0.5) / k)[:, None] + toward * near[r, c][:, None]
             key, i = np.unique(np.round(at / grain).astype(int), axis=0, return_index=True)
             for u, j in zip(map(tuple, key.tolist()), i):
                 spots.setdefault(u, (at[j], f[j]))
+    return A([v[0] for v in spots.values()]).reshape(-1, 3), A([v[1] for v in spots.values()], int), W
+
+
+def tree_of(P):
+    from mathutils.bvhtree import BVHTree
+    return BVHTree.FromPolygons(P.reshape(-1, 3).tolist(), np.arange(len(P) * 3).reshape(-1, 3).tolist())
+
+
+def meets(tree, piece, at, n, pair, close):
+    """Do both pieces of the pair show the same way within `close` of this place?"""
+    q, left, got = at + n * close, 2 * close, set()
+    while left > 0:
+        hit, face, i, d = tree.ray_cast(q, -n, left)
+        if hit is None:
+            break
+        if face.dot(n) > 0.997:
+            got.add(int(piece[i]))
+        q, left = hit - n * 1e-5, left - d - 1e-5
+    return got >= set(pair)
+
+
+def bends(m, poses, close=0.0025, grain=0.04):
+    """Two faults that a still figure hides, looked for in every pose. Gives (flicker, bare), each time the worst pose.
+
+    flicker: two pieces that show the same way in the same plane; a game draws now the one, now the other. Two halves of a sleeve or a trouser leg do it when they are
+    equally broad: at rest they only meet, bent their flat sides slide over one another. Rows (piece, other piece, square studs, how far apart, place, pose). Left out: bare
+    skin on bare skin and a piece on its own mirror image, which have one tone on both sides.
+    bare: skin that nobody sees at rest and that comes out between two clothed parts, most often a strip of waist over the belt. Rows (body part, square studs, place, pose)."""
+    from mathutils import Vector
+    parts, joints = rig_places(m)
+    names, part, piece = m["names"], m["part"], m["piece"]
+    body = A(["__" not in n for n in names])
+    twin = lambda n: re.sub("Left|Right", "", n)
+    whole = np.linalg.norm(np.cross(m["P"][:, 1] - m["P"][:, 0], m["P"][:, 2] - m["P"][:, 0]), axis=1) / 2
+    worst, bare, rest, shown = {}, {}, {}, {}
+    for name in ["rest"] + poses:
+        M = common.posed(parts, joints, {}) if name == "rest" else common.pose(parts, joints, name)
+        s = moved(m, M)
+        at, f, W = seen_spots(s["P"], np.ones(len(s["P"]), bool), grain=grain)
+        tree, got = tree_of(s["P"]), {}
+        for p, t in zip(at, f):
+            n, q, left, me = Vector(W[t]), Vector(p + W[t] * close), 2 * close, piece[t]
+            while left > 0:
+                hit, face, i, d = tree.ray_cast(q, -n, left)
+                if hit is None:
+                    break
+                it = piece[i]
+                if it != me and face.dot(n) > 0.997 and not (body[it] and body[me]) and twin(names[it]) != twin(names[me]):
+                    got.setdefault(tuple(sorted((int(me), int(it)))), []).append((abs((Vector(p) - hit).dot(n)), p, t))
+                    break
+                q, left = hit - n * 1e-5, left - d - 1e-5
+        for pair, found in got.items():
+            if len(found) * grain ** 2 < 0.02:
+                continue
+            real = []                                                            # where two pieces only meet in a line, most of a spot is free: look at nine places in each
+            for _, p, t in found[::len(found) // 200 + 1]:
+                n = Vector(W[t])
+                u = n.orthogonal().normalized()
+                v = n.cross(u)
+                real.append(np.mean([meets(tree, piece, Vector(p) + (u * i + v * j) * grain / 3, n, pair, close) for i in (-1, 0, 1) for j in (-1, 0, 1)]))
+            area = len(found) * grain ** 2 * float(np.mean(real))
+            if area > max(worst.get(pair, (0,))[0], 0.025):
+                worst[pair] = (area, float(np.mean([v[0] for v in found])), np.mean([v[1] for v in found], 0), name)
+        for i in np.nonzero(body)[0]:
+            n = part[i]
+            if n not in M:
+                continue
+            p = (at[piece[f] == i] - M[n][:3, 3]) @ M[n][:3, :3]                    # back to where it lies at rest
+            if name == "rest":
+                rest[n], shown[n] = p, len(p) * grain ** 2 / max(whole[piece == i].sum(), 1e-9)
+                continue
+            new = p[np.linalg.norm(p[:, None] - rest[n][None], axis=2).min(1) > 0.07] if len(p) and len(rest[n]) else p
+            near = {}                                                            # the joint each of these places lies at, and the part on its other side
+            for a, d in parts.items():
+                for one, other in ((a, d["parent"]), (d["parent"], a)):
+                    if one == n and other in shown and d["joint"] in joints:
+                        near[other] = A(joints[d["joint"]], float)
+            if not len(new) or not near or shown[n] > 0.15:
+                continue
+            other = [*near]
+            side = np.stack([np.abs(new - near[o]) @ [0.3, 0, 1] for o in other]).argmin(0)      # the joint at that height: a waist is as broad as two hips
+            q = new[A([shown[o] < 0.15 for o in other])[side]]                     # skin beside bare skin is meant to show
+            area = len(q) * grain ** 2
+            if not m["dressed"][i] and area > max(bare.get(n, (0,))[0], 0.016):
+                bare[n] = (area, q.mean(0) @ M[n][:3, :3].T + M[n][:3, 3], name)
+    return sorted(((names[i], names[j], *v) for (i, j), v in worst.items()), key=lambda r: -r[2]), sorted(((n, *v) for n, v in bare.items()), key=lambda r: -r[1])
+
+
+def spread(seed, room):
+    """Everything in room that hangs together with seed."""
+    now = seed & room
+    while True:
+        new = now.copy()
+        new[1:] |= now[:-1]
+        new[:-1] |= now[1:]
+        new[:, 1:] |= now[:, :-1]
+        new[:, :-1] |= now[:, 1:]
+        new &= room
+        if new.sum() == now.sum():
+            return now
+        now = new
+
+
+def hair_gaps(m, k=80, least=(0.008, 0.0025)):
+    """The head by itself from 72 sides: every patch of sky or bare skin with hair all round it. Gives rows (what, size in square studs, place, from where), the largest first.
+    least: what counts, sky and skin: a sliver of sky between two crossing points is only hair."""
+    head = np.nonzero(A([p == "Head" for p in m["part"]])[m["piece"]])[0]
+    hair, skin = A([bool(re.search("hair|lock", n.split("__")[-1], re.I)) and "__" in n for n in m["names"]]), A([n == "Head" for n in m["names"]])
+    if not len(head) or not hair[m["piece"][head]].any():
+        return []
+    P = m["P"][head]
+    Q = P.reshape(-1, 3)
+    mid = (Q.min(0) + Q.max(0)) / 2
+    size, found = int(np.linalg.norm(Q - mid, axis=1).max() * 2 * k) + 12, []
+    for up in (0, 28, -14):
+        for az in range(0, 360, 15):
+            right, high, toward = common.eye(az, up)
+            x0, y0 = size / 2 - mid @ right * k, size / 2 + mid @ high * k
+            seen, near = common.scan(x0 + P @ right * k, y0 - P @ high * k, P @ toward, size, size)
+            who = np.where(seen >= 0, m["piece"][head][seen], -1)
+            sky = who < 0
+            frame = np.zeros(sky.shape, bool)
+            frame[[0, -1]] = frame[:, [0, -1]] = True
+            out = spread(frame, sky)
+            is_skin = (who >= 0) & skin[who]
+            other = (who >= 0) & ~skin[who] & ~hair[who]                         # a hat, a band, an ear: skin beside it is meant to show
+            beside = np.zeros(sky.shape, bool)
+            for ax in (0, 1):
+                for s in (1, -1):
+                    beside |= np.roll(out | other, s, ax)
+            for what, room in (("sky", sky & ~out), ("bare skin", is_skin & ~spread(beside, is_skin))):
+                while room.any():
+                    first = np.zeros(room.shape, bool)
+                    first[np.unravel_index(room.argmax(), room.shape)] = True
+                    patch = spread(first, room)
+                    room = room & ~patch
+                    if patch.sum() > least[what != "sky"] * k * k:
+                        r, c = np.nonzero(patch)
+                        deep = near[patch].mean() if what != "sky" else mid @ toward
+                        found.append((what, patch.sum() / k ** 2, right * ((c.mean() - x0) / k) + high * ((y0 - r.mean()) / k) + toward * deep, az, up))
+    rows = []
+    for g in sorted(found, key=lambda v: -v[1]):                                # the same gap is seen from several sides: once is enough
+        if not any(g[0] == h[0] and np.linalg.norm(g[2] - h[2]) < 0.18 for h in rows):
+            rows.append(g)
+    return rows
+
+
+def through(m, k=50, grain=0.04):
+    """Where the body shows outside a piece that should lie over it: from every seen spot of the body a look straight inward; what meets the outer side of a piece there
+    has come through it. Gives rows (body part, piece, size in square studs, how far out, place)."""
+    from mathutils import Vector
+    body, cloth = A(["__" not in n for n in m["names"]]), A(["__" in n and not re.search("hair|lock|brow|lash", n.split("__")[1], re.I) for n in m["names"]])
+    t = np.nonzero(cloth[m["piece"]] & ~m["inner"])[0]
+    if not len(t) or not body.any():
+        return []
+    tree = tree_of(m["P"][t])
+    near_by = {(n, n) for n in m["part"]}                                       # a piece lies over its own body part and the next ones, but no belt over a hand
+    for n, (up, joint) in {n: (u, j) for t_ in common.RIGS.values() for n, u, j, *_ in t_}.items():
+        if up and "Shoulder" not in joint:
+            near_by |= {(n, up), (up, n)}
+    at_, f_, W = seen_spots(m["P"], body[m["piece"]] & ~m["inner"], k, grain)
     got = {}
-    for at, f in spots.values():
+    for at, f in zip(at_, f_):
         n, p, way = Vector(W[f]), Vector(at), 0.0
         while way < 0.2:
             hit, face, i, d = tree.ray_cast(p - n * 1e-4, -n, 0.2 - way)
@@ -286,11 +438,11 @@ def main():
     p = argparse.ArgumentParser(prog="blender -b --factory-startup -P views.py --", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("file", help="the Blender file with the character")
     p.add_argument("--like", help="layout.json: draw the four views as they lie there")
-    p.add_argument("--mode", choices=("clay", "flat", "painted", "lit", "ids"), default="clay")
+    p.add_argument("--mode", choices=("clay", "wire", "flat", "painted", "lit", "ids"), default="clay")
     p.add_argument("--out", default="views", help="the folder for the pictures")
     p.add_argument("--turn", type=int, metavar="N", help="N pictures once round")
     p.add_argument("--pose", nargs="+", metavar="POSE", choices=[*common.POSES, "all"], help="guard run kick crouch reach twist, or all")
-    p.add_argument("--holes", action="store_true", help="name every place where a pose shows the inside or bare background, and where the body comes through clothes")
+    p.add_argument("--holes", action="store_true", help="name every hole, bare strip and flickering pair in the poses, where the body comes through clothes, and every gap in the hair")
     p.add_argument("--only", nargs="+", metavar="WORD", help="only pieces whose name has one of these words")
     p.add_argument("--scale", type=float, default=150, help="pixels a stud for --turn and --pose")
     p.add_argument("--no-lines", action="store_true", help="clay without the thin lines between pieces")
@@ -324,12 +476,27 @@ def main():
         save(f"{a.mode}_pose_{n}.png", row(moved(m, common.pose(parts, joints, n)), (25, 115, 205, 300), a.scale, a.mode), ground)
     if a.holes:
         found = holes(m, poses or [*common.POSES])
-        for name, what, area, at, az, up in sorted(found, key=lambda f: -f[2]):
-            print(f"hole: {name:7s} {what:44s} {area:.3f} square studs at x {at[0]:.2f} y {at[1]:.2f} z {at[2]:.2f}, seen from {az} degrees round, {up} up")
+        where = {}
+        for f in sorted(found, key=lambda f: -f[2]):
+            where.setdefault(f[1], []).append(f)
+        for what, rows in where.items():
+            name, _, area, at, az, up = rows[0]
+            print(f"hole: {what:40s} {area:.3f} square studs in the pose {name}, at x {at[0]:.2f} y {at[1]:.2f} z {at[2]:.2f}, seen from {az} degrees round, {up} up"
+                  + (", smaller in " + ", ".join(r[0] for r in rows[1:]) if rows[1:] else ""))
         out = through(m)
         for part, piece, area, far, at in out:
             print(f"comes through: {part:14s} stands up to {far:.3f} studs outside {piece:32s} {area:.2f} square studs, most at x {at[0]:.2f} y {at[1]:.2f} z {at[2]:.2f}")
-        print(f"{len(found)} holes in {len(poses or common.POSES) + 1} poses; as it stands, the body comes through {len({r[1] for r in out})} pieces")
+        same, bare = bends(m, poses or [*common.POSES])
+        for part, area, at, name in bare:
+            print(f"bare: {area:.2f} square studs of {part} come out in the pose {name}, at x {at[0]:.2f} y {at[1]:.2f} z {at[2]:.2f}, and nobody sees them at rest: let the cloth go on there")
+        for one, two, area, far, at, name in same[:12]:
+            print(f"flickers: {one} and {two} lie in one plane, {area:.2f} square studs, {far:.4f} apart, in the pose {name}, at x {at[0]:.2f} y {at[1]:.2f} z {at[2]:.2f}")
+        gaps = hair_gaps(m)
+        for what, area, at, az, up in gaps[:12]:
+            print(f"hair: {what} shows through, {area:.3f} square studs at x {at[0]:.2f} y {at[1]:.2f} z {at[2]:.2f}, seen from {az} degrees round, {up} up")
+        if any(g[0] == "sky" for g in gaps):
+            print("hair: sky between two points that stand off is fine; in the middle of the hair it is a hole")
+        print(f"{len(where)} places with a hole, {len(bare)} bare strips and {len(same)} pairs that flicker in {len(poses or common.POSES) + 1} poses; as it stands, the body comes through {len({r[1] for r in out})} pieces, and the hair has {len(gaps)} gaps")
     print("wrote " + (", ".join(wrote) + f" in {a.out}" if wrote else "no pictures"))
 
 

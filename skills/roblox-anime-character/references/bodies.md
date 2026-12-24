@@ -29,7 +29,12 @@ Torso 2 x 1 x 2 in the middle of everything, each arm and leg 1 x 1 x 2, the sam
 
 ## Blocky
 
-Roblox's own block with a small rounding on its edges. Take it for anyone who wears loose or thick clothes: coat, hoodie, armour, robe. Under clothes nobody sees muscles, and the plain block gives cloth clean places to lie on.
+Roblox's own block with a small rounding on its edges. Take it for anyone who wears loose or thick clothes: coat, hoodie, armour, robe. There are no muscles to help you, so the clothes do all the work.
+
+- **The block stays a block, the cloth is what is round.** Arms, legs, chest and hips keep flat faces and square shoulders. Rolled hems, soft folds where cloth gathers and smooth shading make him look dressed. A body that is rounded off "so it looks nicer" no longer fits the game.
+- **Slimmer than you think.** Depth only at chosen places. What twelve finished ones stood off: collar 0.10, hem and buckle 0.08, belt and cuff 0.045, lapel and strap 0.03, chest plate 0.09, shoulder plate 0.14, the toe of a shoe 0.10 forward. Everything together 0.035 or less on average; in plain clothes three quarters of the surface and more lie within 0.03.
+- **The head is wide and low.** Eyes stand a little further apart than in the drawing and the chin is short. Keep the angles of brow and eye, give up the lengths.
+- **A helmet, a visor, a mask** sits over a finished head with a face under it, so it can come off.
 
 ## Muscular
 

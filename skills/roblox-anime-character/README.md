@@ -31,7 +31,7 @@ It asks five things and then works:
 4. **Which painting style?** Flat anime with ink lines, soft watercolour, plain toy colours, thick 1990s cel, or your own words.
 5. **Which image model?**
 
-Every character stays at 10,000 triangles or fewer, everything he wears included: the export writes nothing heavier. Ask for less if your game is full of players; about 5,000 is a good aim for a blocky one.
+A blocky character stays at 5,000 triangles or fewer, a muscular one at 10,000, everything he wears included. The export takes the limit from the body and writes nothing over 10,000.
 
 You see the concept before anything is modelled. Say what you want changed then: it is cheap at that point.
 
@@ -47,7 +47,7 @@ A full character takes four to six pictures from the image model and some hours 
 | `scripts/body.py` | the grey body, muscular or blocky, R15 or R6, and the layout to draw on |
 | `scripts/kit.py` | shapes for clothes and hair |
 | `scripts/hairdo.py` | a whole head of hair to start from: short, spiky or long |
-| `scripts/views.py` | pictures from all sides, poses, a search for holes |
+| `scripts/views.py` | pictures from all sides, poses, the triangles, a search for holes, bare strips and flickering surfaces |
 | `scripts/match.py` | the model against the drawing |
 | `scripts/sheet.py` | the flat picture for the clothes: out to the painter and back |
 | `scripts/face.py` | the face and the blink |
@@ -59,7 +59,7 @@ These free skills from the same place do single steps better: `roblox-anime-ward
 
 ## Honest limits
 
-- One quick character went through every step with this skill alone, on the blocky R15 body, without a blink. The muscular body and R6 were tried with hair and export, not with a finished character.
+- One quick character went through every step with this skill alone, on the blocky R15 body, without a blink. The muscular body and R6 went through clothes, hair, seven poses and the export, not through paint and face.
 - `attach_to_rig.luau` and `blink.luau` have not been run in Studio yet, and nothing was tried in a live game. Tried on Windows only.
 - The starter hair has a flat crown and many small locks. A good head of hair takes several rounds of your own changes: that is where the time goes.
 - The characters are for your own game. Roblox's avatar shop has stricter rules (one mesh a body part, about 10,700 triangles, layered-clothing cages, a review).

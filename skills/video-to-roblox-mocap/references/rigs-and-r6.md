@@ -1,4 +1,4 @@
-# The rigs, the keyer, the R6 standard, and into Roblox
+# The rigs, the keyer, the R6 rule, and into Roblox
 
 ## The plain rigs
 
@@ -34,24 +34,94 @@ the R6 limbs identical; only the parts' own shapes differ (plain boxes).
      captured leg targets, the hip leading, a delayed head).
    - R15's soles held to their spots wherever RGB MoCap says a foot is down, solved up the leg without scaling.
      Checked: `R15-check.json` (plant and floor error, normally around a millionth of a stud).
-   - The R6 standard (`work/block6050/bake.py`), below. Checked: `qa.json`.
+   - The older R6 (`work/block6050/bake.py`, legs 60%, arms 50%). Checked: `qa.json`.
    Out: `<ws>/out/Kling-cinematic/<take>/<Name> - R6 L60 A50.blend`.
+3. `work/r6_follow/r6_follow.py`, unless you ask for `--r6 share`: works R6 out again from the finished R15 with the rule
+   below and saves `<Name> - R6 follow.blend` beside it, with both R6 actions inside. Every later step takes this file.
 
 These scripts patch each other by text (that is how they were built and approved), so change them only knowing that:
 a line one of them searches for must stay as it is.
 
-## The R6 standard (legs 60%, arms 50%)
+## The R6 rule: tops as elbows and knees
+
+An R6 limb is one stiff block, so everything that reads as "bending" comes from where its **top** goes.
+
+| In the R15 | On the R6 |
+|---|---|
+| a joint is only slightly bent | the limb stays straight and its top stays at the joint |
+| the elbow bends further | the top of the arm goes down and back |
+| the elbow straightens | it goes back up, and forward past the shoulder |
+| the knee bends and lifts | the top of the leg goes forward and up |
+| the knees bend in a crouch | the tops go forward and the torso comes down |
+
+`work/r6_follow/r6_follow.py`, limb by limb and frame by frame:
+
+1. **A slight bend stays straight.** Up to 35 degrees at the elbow and 45 at the knee the block lies along the line from
+   shoulder to hand, or from hip to sole, and its top doesn't move (`--straight 35,45`). A figure whose tops slide on every
+   small bend looks loose, as if its limbs were hanging on strings.
+2. **A deeper bend moves the top**, a little more with every degree. Its goal is the place where it would stand in fully for
+   the joint: hold the far end at the R15's hand or sole, lay the block along the forearm or shin, and a block of 2 studs
+   reaches past the elbow or knee by itself. At 110 degrees of elbow and 115 of knee it has gone 80% of that way
+   (`--much 0.8`; 1 = all of it, 0 = nothing moves).
+3. **The far end makes up for the rest.** What the top doesn't go back, the fist or foot goes further out, at most 0.55 studs.
+   Punches and kicks reach further that way, which suits a body with such short limbs. A straight arm reaches on past the
+   R15's hand by `--over 0.35`. A sole that stands on the floor stays exactly where the R15's is. With both hands on one
+   weapon add `--both-hands`, so that the two grips keep their distance.
+4. **The body rises** until slightly bent legs are nearly straight under it. In a real crouch it still comes down.
+5. **A block doesn't turn about its own line.** The R15's forearm turns with the elbow. A block that copies that spins while
+   the arm hardly moves, up to 29 degrees a frame in a fast swing. So it is carried along with the limb's direction instead,
+   and comes only slowly to where its sides stand upright. A leg's block follows the foot while that stands on the floor.
+6. **Blocks part.** Where two sit in each other, the limb turns a little about its own hand or sole, smoothly over
+   neighbouring frames: an arm by 48 degrees at most, a leg by 16. No corner goes under the floor. Where a hand sits in a
+   lifted thigh the whole arm rises first (0.45 studs at most): turning would flip its top up like a wing.
+7. **No limb hangs in the air.** Gaps wider than 0.08 studs between a limb's block and the torso are closed; a trace can come back when blocks part.
+
+**Why not a fixed percentage.** The older rule sends an arm's top 50% of the way to the elbow and a leg's 60% to the knee,
+whatever the bend. The top is there already at 20 degrees, so a guard moves it no further than a slightly bent arm: too much
+where it should be calm, too little where it should bend. More percent is worse: at 80 to 100 the block aims from the elbow
+with twice a forearm's length, and the hand flies up to a stud past the R15's.
+
+Measured over six hand-keyed fights (1,964 frames: fists, kicks, a rifle, a sword), in studs:
+
+| how far a block's top is from its joint, middle value, by the R15's bend | 0 to 35 degrees | 35 to 60 | 60 to 90 | 90 to 180 | most |
+|---|---|---|---|---|---|
+| arm, 60/50 | 0.44 | 0.41 | 0.40 | 0.47 | 0.62 |
+| arm, this rule | 0.35 (forward: it reaches) | 0.14 | 0.40 | 0.91 | 1.25 |
+| leg, 60/50 | 0.78 | 0.51 | 0.67 | 0.90 | 1.89 |
+| leg, this rule | 0.18 | 0.18 | 0.35 | 0.95 | 1.34 |
+
+The old rule moves an arm's top by the same 0.4 to 0.5 whatever the elbow does. This one keeps it still while the elbow is
+nearly straight and moves it twice as far when the arm folds. A block turns about its own line by at most 10 degrees a frame
+(the old rule: 29), and at most 0.15 studs of air stay between a limb and the torso (the old rule: 0.64). The body stands up
+to 0.9 studs higher than with the old rule.
+
+Read the lines the bake prints last and look at a side view. If a move looks stiff raise `--much`, if its limbs look loose
+lower it or raise `--straight`. A block deep in another one usually means the R15 has the same fault at that frame: fix it
+there.
+
+It also runs alone, on any scene with an R15 and an R6 built like the plain rigs:
+
+```
+blender -b "my-move.blend" --python-exit-code 1 -P r6_follow.py -- "my-move - R6 follow.blend" [--much 0.8] [--straight 35,45]
+```
+
+## The older rule (legs 60%, arms 50%), still there to choose
+
+`bake --r6 share` leaves the take as `work/block6050/bake.py` makes it:
 
 - Limbs are Roblox's own square 1 x 2 x 1 blocks (measured off its shipped R6 mannequin:
-  `work/block-limb-test/measurement.json`), never rounded.
-- A rigid limb fakes its joint by sliding: each leg's top moves 60% of the way from the hip toward the R15 knee,
-  each arm's top 50% from the shoulder toward the R15 elbow, and the block then aims at the R15 ankle or wrist.
-- The tops don't stay glued to the torso; the torso keeps its captured motion; feet stay locked in their contacts.
-- Verified per take in `qa.json`: torso, top, contact and floor errors (around a millionth of a stud), contact
-  samples, and `reach_limited` (frames where a leg couldn't reach its spot: normally 0).
-- Why: a straight R6 retarget turns stiff blocks in place. Sliding the tops reads as knees and elbows bending.
+  `work/block-limb-test/measurement.json`), never rounded. The new rule uses the same blocks.
+- Each leg's top moves 60% of the way from the hip toward the R15 knee, each arm's top 50% from the shoulder toward the R15
+  elbow, and the block then aims at the R15 ankle or wrist.
+- An arm's top leaves its shoulder by about half a stud and is there already at 20 degrees of bend, so a tight guard moves
+  it no further than a slight bend. That is why it looks stiff in a fight. It is calm and never looks torn, which suits
+  walks, dances and talking.
+- Verified per take in `qa.json`: torso, top, contact and floor errors (around a millionth of a stud), contact samples, and
+  `reach_limited` (frames where a leg couldn't reach its spot: normally 0).
 
-## Bodies that tip over
+## Bodies that tip over (only for the older rule)
+
+The new rule reads every limb from the R15 in whatever way the body lies, so it needs nothing here. With `--r6 share`:
 
 The slide and the floor-locked feet assume a standing body. Lying down (prone, a dive, a roll, a cartwheel, a flip),
 they pull the blocks off the hips. `bake --lying legs|arms --tilt t0,t1` runs `r6_lying_fix.py`: wherever the torso

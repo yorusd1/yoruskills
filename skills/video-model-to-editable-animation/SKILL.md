@@ -1,6 +1,6 @@
 ---
 name: video-model-to-editable-animation
-description: Turn selected footage or an image-to-video reference into editable Blender Actions using a rig overlay. Use for realistic characters and Roblox R15 or R6, including joint overlays, planted feet, leg crossings, weapon grips, strike contact, full dashes, airborne combos and loop checks.
+description: Turn selected footage, an image-to-video reference or key frames drawn by an image model into editable Blender Actions using a rig overlay. Use for realistic characters and Roblox R15 or R6, including joint overlays, planted feet, leg crossings, weapon grips, strike contact, full dashes, airborne combos and loop checks.
 ---
 
 # Transfer a filmed performance to an editable action
@@ -12,6 +12,10 @@ The input is a dressed rig and either a chosen clip or an approved plan to creat
 ## Start from a video model
 
 When the user needs a new source, follow [the plate, quote and selection procedure](references/source-video.md). Render a neutral costumed input with color-coded landmarks and matching camera data. Run the [plate checker](scripts/check_plate.py), visually inspect it and get the provider-specific cost approved before submitting a paid run. Save the original return and receipt. Only transfer selected takes. If the user already chose footage, go directly to shot registration and keep the work local unless requested otherwise.
+
+## Start from an image model
+
+When there is no footage and the move is new, an image model can draw its key poses on one sheet, on your own body with joint points. Follow [key frames from an image model](references/source-pictures.md): about twelve poses a move from the sheet, their timing from studied footage and everything between them keyed by hand. Never let the model draw the in-betweens.
 
 ## Establish the shot
 
@@ -28,7 +32,7 @@ When the user needs a new source, follow [the plate, quote and selection procedu
 
 ## Keep every handheld weapon fixed
 
-For any weapon, lock the handle to the center of the hand’s front face in **position and rotation** throughout each hold. On R6 use the hand region at the end of the arm. Seat the usable grip midpoint in the fist. Register one constant hand-to-weapon transform, applied after blending. Move the arm and hand together with the weapon to aim or clear the body. Never key a separate swivel or slide inside the hand. For a carried sword keep the point forward and the cutting edge down.
+For any weapon, lock the handle to the center of the hand’s front face in **position and rotation** throughout each hold. On R6 use the hand region at the end of the arm and let the weapon turn about that spot (see [R6](references/rigs.md)). Seat the usable grip midpoint in the fist. Register one constant hand-to-weapon transform, applied after blending. Move the arm and hand together with the weapon to aim or clear the body. Never key a separate swivel or slide inside the hand. For a carried sword keep the point forward and the cutting edge down.
 
 Follow [weapon fitting and checks](references/weapons.md) from the first pose. Register every held interval and both contacts on a two-handed grip. On the reopened action run the [grip check](scripts/grip_check.py) through the readback helper with `--armed`, including subframes, transitions and loop closure. Inspect the actual hand and handle in close-up. A missing check, shifting handle or change of grip angle during a hold blocks approval. Correct and retest every affected reuse.
 
@@ -39,6 +43,10 @@ Before fitting attacks, chained moves or locomotion, mark the load, support chan
 Check the reopened Action, each blend and the final playback or edit against the same plan. Run [the continuity checker](scripts/check_continuity.py) with [the trace format](references/continuity-check.md). Track cadence and support, plus elbow, wrist and blade motion where applicable. Resolve jumps, freezes, chatter and missing beats. A clean source clip can still be cut short by the player or camera edit. Verify both direct input and any guided sequence.
 
 ## Check anatomy before delivery
+
+Hold every joint of every body in every frame against [what a person can do](references/human-limits.md), by default and before anyone sees the first preview. Run [human_limits.py](scripts/human_limits.py) on the reopened scene: `blender -b --factory-startup "scene.blend" --python-exit-code 1 -P scripts/human_limits.py --`. A hand or blade can hit every mark on an arm that is broken, and the same fault then twists every other body made from it. BROKEN means the take is not finished. Correct the pose from the hips outward, never by clamping the joint that was reported.
+
+Run [twitch_check.py](scripts/twitch_check.py) on the same reopened scene, the same way: `blender -b --factory-startup "scene.blend" --python-exit-code 1 -P scripts/twitch_check.py --`. A limb can stay inside every range and still snap between two poses, flick aside for one frame, or run so steeply through a frame that motion blur doubles it. The last one shows on no frame, only in the film. [What it finds and how to cure it](references/twitches.md).
 
 Run [the anatomy check](references/anatomy.md) with [anatomy_check.py](scripts/anatomy_check.py) on the reopened animation. Include the whole cast, every retimed reuse and the frames between keys. Run the automatic high-reach screen even without markers. Also mark intended straight extensions explicitly. Follow the supporting ankle and knee through recovery, even if the sole stays still. Inspect the shoe, shin and knee alignment, ankle twist, leg order, near intersections and the camera silhouette. On R6 use the real block ends. Separate projection overlap from a physical crossover. Resolve unintended crossings and folded feet, then repeat the check and compare front, side and final-camera playback. Record unresolved findings before calling a take ready.
 

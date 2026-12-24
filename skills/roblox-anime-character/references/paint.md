@@ -14,7 +14,7 @@ The image model can't paint a 3D model, only flat pictures. So the pieces lie fl
 - **Every piece in its own flat colour**, no stray bits of a neighbour. Wrong everywhere on one piece? Its material's colour is wrong: change it there.
 - **Shade where something lies on top**: under the belt, under the cuff, under the chin, inside the hood. Flat and hard-edged.
 - **Folds as lines with a direction**, where the drawing has them.
-- A hard step you leave in comes back as a drawn line. A soft smear comes back as mud.
+- A hard step you leave in comes back as a drawn line. A soft smear comes back as mud. **What the sheet shows comes back finished**: half a fold or a streak of light that `rough` read off the drawing is an accident, not cloth. Wipe it.
 The rougher the sheet, the more the painter invents. The painter keeps shapes and improves the hand; it does not design.
 
 ## The request
@@ -37,7 +37,7 @@ The second picture is his approved drawing. It shows how the finished cloth, fol
 Leave out: stitches, buttons, buckles, patterns, veins, scars, a glow, metal shine, highlights from a lamp, airbrush, cast shadows, dirt, paper grain, cloth texture, emblems, letters, new pieces. No text, no logos, no watermark. No blood, gore, skulls or bones.
 ```
 
-**Other painting styles:** change the first and the "what you improve" part, nothing else. *Soft watercolour*: "broad, matte strokes of thick watercolour, two or three tones a colour that touch with a soft edge, darker where things overlap, lighter along rolled edges". *Plain toy colours*: "one flat colour a piece, one slightly darker plane under overlaps, no lines". *Thick 1990s cel*: "bold black lines that swell and taper, one hard, much darker shade".
+**Other painting styles:** change the first and the "what you improve" part, nothing else. *Soft watercolour*: "broad, matte strokes of thick watercolour, two or three tones a colour that touch with a soft edge, darker where things overlap, lighter along rolled edges". *Plain toy colours*: "one flat colour a piece, one slightly darker plane under overlaps, no lines". *Thick 1990s cel*: "bold black lines that swell and taper, one hard, much darker shade". *Matte gouache*: "broad strokes that all lean the same way, crisp edges, dry split ends; most of the cloth is its plain ground; four tones a material, close together". In numbers, for strokes of your own: the light about 20 (of 255) above the ground, the shade about 10 below, worn edges about 45 above, and only the line far away, a dark colour and never black; strokes 0.12 to 0.30 stud wide. A fold is one dark line that swells and runs out to a point, a slim shade beside it, a short light stroke on the other side. It stays open at both ends: a dark shape that closes reads as a hole, and on red cloth as a cut.
 
 ## What comes back wrong, and what to do
 
@@ -49,6 +49,10 @@ Leave out: stitches, buttons, buckles, patterns, veins, scars, a glow, metal shi
 | A buckle, goggles, a boot top on a piece that has none | leftovers of the drawing in the rough sheet, or a loose piece list | `take` takes out what has a colour that piece never had, and names it. In a colour the piece does have (brass on sand) you must see it yourself: paint it out in `took.jpg`'s place on `painted.png` and take again |
 | New seams, buttons, a zip, strokes across a calm chest | the words left room | paint them out with the colour beside them (Pillow or OpenCV, a clean stroke, never a blur), or ask again and name it under "leave out" |
 | A muscle drawn as a cut or a wound | too many short lines on skin | say "at most two or three thin lines on a whole arm" |
+| The right folds, but also a line where there was none | an empty piece invites the painter | say it of each empty piece: "wherever a piece is empty now, it stays empty cloth" |
+| A seam across the elbow or the knee | the sleeve lies on the sheet as two pieces | on the model it is one cloth: paint the seam out on both sides with the cloth's plain tone |
+| Cords, rings, buttons come back as shiny chips | too few pixels to paint | leave them on the sheet and fill them afterwards with one plain tone of your own |
+| A flower, a stripe or a border cut off in a straight line at a joint | it ends right at the lap of two halves | a motif keeps 0.04 clear of a lap; judge a border with the joint bent |
 | One side of a mirrored piece reads wrong, letters or an emblem turned round | shared places | keep emblems off shared pieces, or `lay` that piece with its own place |
 | Everything softer than the drawing | the sheet was soft, or 2K instead of 4K | harder shapes in the rough sheet, larger size |
 | The pieces moved | `take` stops and says so | ask again; put "to the pixel" next to place and outline |
@@ -71,3 +75,4 @@ A drawing has a dark line where one piece ends on another. On the model a thin d
 2. Close: chest, belt, back of the head, shoes. Any smear, seam, stray colour?
 3. The tones: skin of face, chest and hands under one light must be one skin.
 4. Small, as in a game: do the parts still read?
+5. In three hard poses, close: the ends inside a bent elbow, knee and waist. They wear the cloth's own tone, no black and no piece of a pattern from elsewhere.

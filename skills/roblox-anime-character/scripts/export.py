@@ -1,15 +1,15 @@
 """Writes a finished character out for Roblox.
 
-  blender -b --factory-startup -P export.py -- character.blend --out export --name hero [--budget 10000] [--join]
+  blender -b --factory-startup -P export.py -- character.blend --out export --name hero [--budget 5000] [--join]
 
 Into the folder come:
   hero.fbx, hero.glb        every piece as a mesh of its own, at its place, one unit = one stud, colours and pictures included
   *.png                     every picture the character wears (and the blink), to upload by hand if you like
   manifest.json             the pieces: name, body part, triangles, place, size, colour, picture
   attach_to_rig.luau        the script that hangs the pieces on a rig in Studio, with this character's table filled in
---budget 10000   the most triangles for the whole character: body, head, hair and clothes together (10000 is also the most this script writes; ask for less if you like, 5000 for a blocky one in a full server).
-         A character that is within it goes out exactly as you built it. A heavier one gets lighter, only in the exported copy: first goes what nobody can see, then
-         what one sees least. That mends a little too much, not a lot: it tells how much it took, and warns when that is more than a quarter.
+--budget   the most triangles for the whole character: body, head, hair and clothes together. Left out it is 5000 for the blocky body and 10000 for the muscular one;
+         10000 is the most this script writes. A character that is within it goes out exactly as you built it. A heavier one gets lighter, only in the exported copy:
+         first goes what nobody can see, then what one sees least. That mends a little too much, not a lot: it tells how much it took, and warns when it shows.
 --join   one mesh a body part and material instead of one a piece: fewer parts in the game. A mesh never gets more than 20,000 triangles.
 --no-body   leaves out the plain body parts (when clothes cover all of them, or the rig's own body shall show)
 
@@ -33,6 +33,7 @@ import light
 import views
 
 MOST, SHOP, MOST_ALL = 20000, 10742, 10000
+LIMIT = {"blocky": 5000, "muscular": 10000}
 
 
 def triangles(me):
@@ -150,9 +151,10 @@ def lighter(rows, budget):
     kept, seen = sum(len(r["F"]) for r in rows), sum(r["seen"] for r in rows)
     print("by piece (built, seen, kept): " + "; ".join(f"{r['name']} {r['full']} {r['seen']} {len(r['F'])}" for r in rows))
     print(f"lighter: took away {built - kept} of {built} triangles ({100 * (built - kept) / built:.0f} %), {built - max(seen, kept)} of them never seen: {kept} left")
-    if built - kept > built / 4:
-        worst = sorted(rows, key=lambda r: len(r["F"]) - r["full"])[:5]
-        print("WARNING: that is more than a quarter, and it shows: soft shapes get lumpy, small ones turn into shards. Build these lighter instead: " + ", ".join(f"{r['name']} ({r['full']})" for r in worst))
+    if seen - kept > 0.12 * seen:
+        worst = sorted(rows, key=lambda r: len(r["F"]) - r["seen"])[:6]
+        print(f"WARNING: {100 * (seen - kept) / seen:.0f} % of what one sees is gone, and that shows: soft shapes get lumpy, small ones turn into shards. Build these with fewer triangles instead, "
+              "or give a higher --budget: " + ", ".join(f"{r['name']} ({r['seen']} seen, {len(r['F'])} left)" for r in worst))
     if kept > budget:
         print(f"WARNING: {kept} is still over {budget}: {len(rows)} pieces of at least 12 triangles do not go lower. Use fewer pieces.")
     return rows
@@ -187,8 +189,31 @@ def joined(rows):
     return out
 
 
+def own_backs(me):
+    """The back of a thin tip can lie over the very same corners as its front. It gets corners of its own here: otherwise whoever opens the FBX throws it away as a double, and the tip has a hole from behind."""
+    seen, backs = set(), []
+    for p in me.polygons:
+        key = tuple(sorted(p.vertices))
+        if key in seen:
+            backs.append(p.index)
+        seen.add(key)
+    if not backs:
+        return
+    N = np.empty(len(me.loops) * 3, np.float32)
+    me.corner_normals.foreach_get("vector", N)
+    loops = [i for b in backs for i in me.polygons[b].loop_indices]
+    at = np.array([me.vertices[me.loops[i].vertex_index].co for i in loops])
+    first = len(me.vertices)
+    me.vertices.add(len(loops))
+    for k, i in enumerate(loops):
+        me.vertices[first + k].co = at[k]
+        me.loops[i].vertex_index = first + k
+    me.update(calc_edges=True)
+    me.normals_split_custom_set(N.reshape(-1, 3).tolist())
+
+
 def read_back(path, rows):
-    """Opens the FBX again and compares every piece with what was meant to go out."""
+    """Opens the FBX again and compares every piece with what was meant to go out: its place, its size, its triangles."""
     before = set(bpy.data.objects)
     try:
         bpy.ops.wm.fbx_import(filepath=path) if hasattr(bpy.types, "WM_OT_fbx_import") else bpy.ops.import_scene.fbx(filepath=path)
@@ -202,11 +227,14 @@ def read_back(path, rows):
             o.data.vertices.foreach_get("co", v)
             W = np.array(o.matrix_world)
             p = v.reshape(-1, 3) @ W[:3, :3].T + W[:3, 3]
-            got[o.name.split(".")[0] if o.name not in {r["name"] for r in rows} else o.name] = (p.min(0), p.max(0))
-    bad = [r["name"] for r in rows if r["name"] not in got or np.abs(np.r_[got[r["name"]]] - np.r_[r["lo"], r["hi"]]).max() > 0.01]
+            got[o.name.split(".")[0] if o.name not in {r["name"] for r in rows} else o.name] = (p.min(0), p.max(0), triangles(o.data))
+    bad = [r["name"] for r in rows if r["name"] not in got or np.abs(np.r_[got[r["name"]][:2]] - np.r_[r["lo"], r["hi"]]).max() > 0.01]
     if bad:
         common.fail(f"{len(bad)} of {len(rows)} pieces did not come back from the FBX as they were, first {bad[:4]}")
-    return "read back: every piece in its place"
+    less = [f"{r['name']} ({got[r['name']][2]} of {r['triangles']})" for r in rows if got[r["name"]][2] != r["triangles"]]
+    if less:
+        return "read back: every piece in its place. WARNING: some came back with fewer triangles, look at them from both sides for holes: " + ", ".join(less[:6])
+    return "read back: every piece in its place, every triangle there"
 
 
 def main():
@@ -214,7 +242,7 @@ def main():
     p.add_argument("file", help="the Blender file with the character")
     p.add_argument("--out", default="export", help="the folder to write into")
     p.add_argument("--name", default="character", help="the files' name")
-    p.add_argument("--budget", type=int, default=10000, help="the most triangles for the whole character, 10000 or less")
+    p.add_argument("--budget", type=int, help="the most triangles for the whole character, 10000 or less; left out: 5000 for the blocky body, 10000 for the muscular one")
     p.add_argument("--join", action="store_true", help="one mesh a body part and material")
     p.add_argument("--no-body", action="store_true", help="leave out the plain body parts")
     a = p.parse_args(common.arguments())
@@ -228,7 +256,11 @@ def main():
     odd = [o.name for o in objects if views.part_of(o.name) not in known]
     if odd:
         common.fail("these names start with no body part of R15 or R6: " + ", ".join(odd[:8]))
+    body = kit.body_kind()
     rows, files = copies(objects, a.out)
+    if a.budget is None:
+        a.budget = LIMIT[body]
+        print(f"a {body} body: {a.budget} triangles at most (--budget changes that)")
     if not 0 < a.budget <= MOST_ALL:
         print(f"--budget {a.budget}: this script writes {MOST_ALL} at most, so {MOST_ALL} it is")
         a.budget = MOST_ALL
@@ -247,6 +279,7 @@ def main():
         common.fail(f"Roblox refuses meshes of more than {MOST} triangles: " + ", ".join(big))
     for r in rows:
         me = r["mesh"]
+        own_backs(me)
         me.name = r["name"]
         o = bpy.data.objects.new(r["name"], me)
         bpy.context.scene.collection.objects.link(o)

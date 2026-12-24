@@ -4,7 +4,7 @@
     python mocap.py init <ws>                               lay out a workspace and build the plain rigs
     python mocap.py capture <ws> <video> <take> [--model exmr|flowhmr] [--camera static|moving] [--person N]
                                                 [--tracker sam31|default] [--prompt person]
-    python mocap.py bake <ws> <take> [--lying none|legs|arms] [--tilt 35,60]
+    python mocap.py bake <ws> <take> [--r6 follow|share] [--much 0.8] [--straight 35,45] [--over 0.35] [--lying none|legs|arms] [--tilt 35,60]
     python mocap.py mannequin <ws> <take>
     python mocap.py figures <ws> <take> [--follow] [--test]
     python mocap.py weapon <ws> <take> --weapon <model.blend> --paint <texture.png|#rrggbb> --kind blade|gun
@@ -71,6 +71,14 @@ def take_dir(ws, take):
 
 def opt(args, name, default=None):
     return args[args.index(name) + 1] if name in args else default
+
+
+def scene_of(d):
+    """The take's finished scene: with the follow rule's R6 when it was made, else the older 60/50 one."""
+    found = list(d.glob("* - R6 follow.blend")) or list(d.glob("* - R6 L60 A50.blend"))
+    if not found:
+        raise SystemExit(f"no finished take in {d}: run bake first")
+    return found[0]
 
 
 # ---------------------------------------------------------------------------------------------------------------- setup
@@ -200,7 +208,7 @@ def bake(args):
     if not raw.exists():  # onto the plain R15 and R6 (the keyer), with RGB MoCap's foot contacts
         run([sys.executable, "-P", ws / "tools/motion/combos/rgbmocap.py", c["id"], c["bvh"], c["source"], c["offset"],
              c["offset"] + c["duration"], "--contacts", d / "contacts.json", "--no-render"], cwd=ws)
-    if not (d / "qa.json").exists():  # R15 polish and planted soles, then the R6 standard (legs 60%, arms 50%)
+    if not (d / "qa.json").exists():  # R15 polish and planted soles, then the older R6 (legs 60%, arms 50%)
         blender("-P", ws / "work/mocap/kling/bake_cine.py", "--", take, cwd=ws)
     final = next(d.glob("* - R6 L60 A50.blend"), None)
     if final is None:
@@ -210,8 +218,17 @@ def bake(args):
         t0, t1 = (opt(args, "--tilt", "35,60")).split(",")
         blender(final, "-P", ws / "work/mocap/kling/r6_lying_fix.py", "--", *(["--arms"] if lying == "arms" else []),
                 "--tilt0", t0, "--tilt1", t1)
+    follow = Path(str(final).replace(" - R6 L60 A50.blend", " - R6 follow.blend"))
+    if opt(args, "--r6", "follow") == "follow":  # tops as elbows and knees, read from the finished R15 (needs no --lying)
+        blender(final, "--python-exit-code", "1", "-P", ws / "work/r6_follow/r6_follow.py", "--", follow,
+                "--much", opt(args, "--much", "0.8"), "--straight", opt(args, "--straight", "35,45"), "--over", opt(args, "--over", "0.35"))
+        final = follow
+    elif follow.exists():  # --r6 share: later steps take the older scene
+        follow.unlink()
     say("BAKED", final)
     say((d / "qa.json").read_text())
+    if human(final, d / "human-limits.json"):
+        say("Not finished: a joint is past what a person can do. Fix it at its source (references/human-limits.md), then bake again.")
 
 
 # ------------------------------------------------------------------------------------------------------------ mannequin
@@ -258,6 +275,25 @@ def coach(blend, out_txt):
     say("\n".join(keep))
 
 
+def human(blend, out_json):
+    """Is every joint, in every frame, somewhere a person could hold it? On by default: after the bake, the figures, the weapon and in check.
+    Gives back how many joints are broken; a take with one isn't finished (references/human-limits.md)."""
+    out = blender(blend, "-P", SKILL / "scripts" / "human_limits.py", "--", "--only-print", "--json", out_json, quiet=True, check=False)
+    lines = [l for l in out.splitlines() if l.startswith("HUMAN")]
+    say("\n".join(lines) or "HUMAN: the check itself failed:\n" + out[-800:])
+    if not lines:
+        return 1
+    return sum(x["broken"] for r in rd(out_json).values() for x in r.get("findings", []))
+
+
+def twitches(blend, out_json):
+    """Limbs that snap, flick aside for one frame or run wild between two: told, not judged, since a capture's quick moves can look like one
+    (references/twitches.md)."""
+    out = blender(blend, "-P", SKILL / "scripts" / "twitch_check.py", "--", "--only-print", "--json", out_json, quiet=True, check=False)
+    lines = [l for l in out.splitlines() if l.startswith(("TWITCH", "  snap", "  flick", "  between", "  and "))]
+    say("\n".join(lines) or "TWITCH: the check itself failed:\n" + out[-800:])
+
+
 # -------------------------------------------------------------------------------------------------------------- figures
 def figures(args):
     ws, take = Path(args[0]).resolve(), args[1]
@@ -266,14 +302,16 @@ def figures(args):
     fbx = mannequin([ws, take])
     mode = "test" if "--test" in args else "full"
     out = d / "figures"
-    final = next(d.glob("* - R6 L60 A50.blend"))
+    final = scene_of(d)
     log = blender(final, "-P", ws / "work/mocap/kling/figures_apply.py", "--", fbx, out, mode,
                   *(["--follow"] if "--follow" in args else []), cwd=ws, quiet=True)
     (out / "figures.log").write_text(log, encoding="utf-8")
     say("\n".join(l for l in log.splitlines() if any(k in l for k in ("MANNY", "SAVED", "RENDERED", "DONE", "Error", "Traceback"))))
     if mode == "full":
         run([sys.executable, "-P", ws / "work/mocap/kling/compose_weapon.py", out, c["source"], c["name"], ""], cwd=ws)
-        coach(next(out.glob("* - with Unreal mannequin.blend")), out / "coach-audit.txt")
+        blend = next(out.glob("* - with Unreal mannequin.blend"))
+        coach(blend, out / "coach-audit.txt")
+        human(blend, out / "human-limits.json")
 
 
 # --------------------------------------------------------------------------------------------------------------- weapon
@@ -298,7 +336,7 @@ def weapon(args):
              "--keys", opt(args, "--keys", ""), "--check", "0,24,48,72,96,120,144,168,192,216"], cwd=K)
     fbx = mannequin([ws, take])
     mode = "test" if "--test" in args else "full"
-    final = next(d.glob("* - R6 L60 A50.blend"))
+    final = scene_of(d)
     label = opt(args, "--label", Path(opt(args, "--weapon")).stem.replace("_", " ").title())
     log = blender(final, "-P", K / "weapon_apply.py", "--", opt(args, "--weapon"), opt(args, "--paint"), fit, out, label,
                   mode, *extra, "--manny", fbx, cwd=ws, quiet=True, check=False)
@@ -310,6 +348,7 @@ def weapon(args):
         run([sys.executable, "-P", K / "compose_weapon.py", out, c["source"], c["name"], label], cwd=ws)
         blend = next(out.glob("* - with *.blend"))
         coach(blend, out / "coach-audit.txt")
+        human(blend, out / "human-limits.json")
         grip = [] if "--grip-at" not in extra else ["--grip-at", extra[extra.index("--grip-at") + 1]]
         say(blender(blend, "-P", K / "stab_check.py", "--", *grip, "--json", out / "stab-check.json", quiet=True,
                     check=False).split("STAB", 1)[-1][:900])
@@ -326,9 +365,16 @@ def check(args):
     if raw.exists():  # teleports, frame-to-frame jumps and parts through each other, on the keyed rigs
         say(blender(raw, "-P", C / "clip_check.py", quiet=True, check=False)[-1200:])
         say("\n".join(l for l in blender(raw, "-P", C / "jump_check.py", quiet=True, check=False).splitlines() if l.startswith("JUMP")))
-    for blend in list(d.glob("* - R6 L60 A50.blend")) + list(d.glob("*/* - with *.blend")):
+    broken = 0
+    for blend in [scene_of(d)] + list(d.glob("*/* - with *.blend")):
         say("== keyframe-coach audit:", blend.name)
         coach(blend, blend.parent / "coach-audit.txt")
+        say("== human limits:", blend.name)
+        broken += human(blend, blend.parent / "human-limits.json")
+        say("== twitches:", blend.name)
+        twitches(blend, blend.parent / "twitches.json")
+    if broken:
+        raise SystemExit(f"{broken} broken: no person could hold that. The take isn't finished (references/human-limits.md)")
 
 
 # ---------------------------------------------------------------------------------------------------------------- clean
@@ -338,7 +384,7 @@ def clean(args):
     d = take_dir(ws, take)
     rig = opt(args, "--rig", "R15")
     src = opt(args, "--from", "figures")
-    blend = (next(d.glob("* - R6 L60 A50.blend")) if src == "take" else next((d / src).glob("* - with *.blend")))
+    blend = (scene_of(d) if src == "take" else next((d / src).glob("* - with *.blend")))
     out = d / "clean"
     frames = out / f"{rig}-frames"
     view = opt(args, "--view", "chapter")

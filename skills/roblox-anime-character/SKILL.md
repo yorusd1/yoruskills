@@ -44,11 +44,22 @@ A bare "70 percent" says nothing to an image model. Turn the number into two lis
 | 65 | the hair: its shape and its colour |
 | 70 | the way it is drawn: line, shade, the shape of the eyes |
 
+Hair, eyes and the main colour carry the likeness. With those three close, everyone sees where it comes from, whatever he wears; the clothes can be your own without anyone missing something, as long as the big blocks of colour sit where they sat.
+
 **Always new, at any number:** the face, the patterns, the symbols and logos, the name, the trims, the fastenings and the accessories. At about 70 it looks as if it came from the same show, and nobody can say who it is. 100 is a copy of somebody else's character: say so, say that Roblox can take copies down, and offer 70.
 
 ## The nine steps
 
-**Build light from the start.** The finished character has 10,000 triangles at most, everything included. Share them out before you model: about 2,500 for body and head, 4,500 for the clothes, 3,000 for the hair. The shapes in `S/kit.py` come out light when you leave their numbers alone. Don't model fine and shrink it at the end: reducing leaves thin, ragged triangles, and it ruins hair first. Fine folds, seams and strands belong in the paint.
+**Build light from the start.** The limit belongs to the body, everything included: **5,000 triangles for a blocky character, 10,000 for a muscular one.** Share them out before you model. Eighteen finished ones took:
+
+| | Hair | Head, hands, bare skin | Clothes and gear |
+|---|---|---|---|
+| Blocky, 5,000 | 2,000 to 3,200 | 380 | 1,400 to 2,600 |
+| Blocky with a helmet | | 380 | the helmet 1,000 to 2,200, clothes 2,400 to 3,600 |
+| Muscular, 10,000 | 3,000 to 3,800 | 1,100 to 2,600 | 4,200 to 5,200 |
+| Muscular in armour, or with a big hat | 1,500 | 800 | 7,600 |
+
+The shapes in `S/kit.py` come out light when you leave their numbers alone. Count while you build. Don't model fine and shrink it at the end: a reducer is good at big calm cloth and bad at everything thin, so hair, rims and straps turn into chips. And what stands off by less than 0.04 isn't seen as depth in a game: folds, seams, trims and strands belong in the paint.
 
 Each step ends with something you looked at, at full size. Keep a copy of every stage (`C/stages/`): people love to see how it was made, and you can go back.
 
@@ -92,7 +103,9 @@ python S/run.py views.py C/clothes.blend --pose kick --holes --out C/look
 
 `clothes.py` always starts from the bare `body.blend` and rebuilds everything, so running it again never doubles a piece. A short example of such a script stands in `references/clothes.md`.
 
-Then make him kick, crouch and reach. Where a hole opens, the cloth has to be split: one half stays with the hips, one rides on the thigh. Look at these pictures yourself too: `--holes` finds open cloth and skin that comes through cloth, but not a strip of bare waist between jacket and trousers. A jacket goes on under its hem, close to the body, down behind the belt (the example shows it); `kit.trousers()` covers the hips inside it.
+Then make him kick, crouch and reach. Standing still hides most faults. Where a hole opens, the cloth has to be split: one half stays with the hips, one rides on the thigh. `--holes` names open cloth, skin that comes through cloth, strips of skin that come out between two garments, and pieces that lie in one plane, which flicker in a game. Look at the pictures yourself too: cloth can be closed and still hang wrong. `--pose all` takes two to four minutes; while you work on one piece, one pose is enough.
+
+The joints are the hard part, so take the kit's shapes for them: `trousers()`, `sleeves()`, `shoe()`, and `shirt()` for a tight shirt on the muscular body. They were bent in every pose and stay closed. A jacket goes on under its hem, close to the body, down behind the belt (the example shows it).
 
 ### 5. The hair
 Skills: `model-characters`, `blender-image-to-3d`
@@ -102,6 +115,7 @@ This is what makes it anime, and what goes wrong most. Start from `S/hairdo.py` 
 ```
 python S/run.py C/hair.py --open C/clothes.blend                                 (ends with kit.save("C/character.blend"))
 python S/run.py views.py C/character.blend --turn 8 --mode clay --out C/look
+python S/run.py views.py C/character.blend --pose all --holes --out C/look       (also names every gap in the hair where skin or sky shows through)
 ```
 
 So the order is always body, clothes, hair: after a change in `clothes.py`, run `hair.py` again too.
@@ -134,7 +148,7 @@ python S/face.py blink   C/face.json --calm C/face/face.png --out C/face/blink_r
 python S/face.py lay     C/character.blend --face C/face/face.png --blink C/face/blink.png --out C/face
 ```
 
-The face is a flat picture on a flat head. Draw a rough one yourself with hard, straight-edged shapes: eye line, brows, irises, nose, mouth. A soft guide gives a soft face back. The image model draws the real one over it, and a second time with the eyes closed, so he can blink. `references/face.md`
+The face is a flat picture on a flat head. Draw a rough one yourself with hard, straight-edged shapes: eye line, brows, irises, nose, mouth. A soft guide gives a soft face back. Lay the rough one on the head first, with hair and collar on, and look: the image model finishes a face, it doesn't change what is wrong in it. The image model draws the real one over it, and a second time with the eyes closed, so he can blink. `references/face.md`
 
 ### 8. Make it match
 Skills: `blender-image-to-3d`
@@ -154,7 +168,7 @@ Skills: `roblox-anime-wardrobe`, `keyframe-coach`
 python S/run.py export.py C/character.blend --out C/roblox --name NAME
 ```
 
-It writes one FBX and one GLB with every piece in place, brought down to the maximum: **10,000 triangles for the whole character**, body, head, clothes and hair together. It writes nothing heavier; `--budget 5000` asks for less. First it drops what nobody can ever see, then it closes the edges that change least; the painted picture stays valid. That is meant for the last few hundred triangles. When it says that it had to take away much more, go back and build the heaviest pieces lighter. Look at what it wrote beside the full one, close up, hair first (`python S/run.py views.py C/roblox/NAME.glb --mode painted --out C/look/light`): a lock that turned into a splinter or a rim that turned ragged is built again, not accepted. In Studio, `S/attach_to_rig.luau` hangs the pieces on a stock rig. Play an R15 (or R6) animation and look for limbs going through cloth. How to import, the matte look, lighter versions for a game full of players: `references/roblox.md`.
+It writes one FBX and one GLB with every piece in place, brought down to the body's limit: 5,000 triangles for a blocky character, 10,000 for a muscular one, body, head, clothes and hair together. `--budget` sets another number; over 10,000 it writes nothing. First it drops what nobody can ever see, then it closes the edges that change least; the painted picture stays valid. That is meant for the last few hundred triangles. When it warns that what it took shows, go back and build the pieces it names lighter. Look at what it wrote beside the full one, close up, hair first (`python S/run.py views.py C/roblox/NAME.glb --mode painted --out C/look/light`): a lock that turned into a splinter or a rim that turned ragged is built again, not accepted. In Studio, `S/attach_to_rig.luau` hangs the pieces on a stock rig. Play an R15 (or R6) animation and look for limbs going through cloth. How to import, the matte look, lighter versions for a game full of players: `references/roblox.md`.
 
 Uploading to Roblox goes under the person's account: ask before every upload.
 
@@ -176,4 +190,4 @@ This skill works alone; the others make single steps better. They are free at ht
 
 ## At the end
 
-Show the drawing and the model side by side from four sides, the face open and closed, and one moving clip. Say what was tested and what wasn't (nobody tried it in a live game, say so), the number of triangles, and what you would make better next.
+Show the drawing and the model side by side from four sides, the face open and closed, one moving clip, and his triangles (`views.py --mode wire --turn 2`): people ask for that one. Say what was tested and what wasn't (nobody tried it in a live game, say so), the number of triangles, and what you would make better next.

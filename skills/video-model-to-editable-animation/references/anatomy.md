@@ -1,5 +1,7 @@
 # Check leg order and ankle rotation
 
+This page is about legs, shoes and cuffs. Whether shoulders, elbows, forearms, wrists, hips, knees, feet, waist and neck stay within a person's range is a check of its own that comes first: [human limits](human-limits.md).
+
 Use the Blender executable for the take. Run the check on a saved copy with the motion active. It reads evaluated transforms, touches no source file and checks all armatures, including background actors. Example from a shell with Blender on PATH and the skill directory as the working directory.
 
 ```text

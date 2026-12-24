@@ -24,6 +24,17 @@ A fixed joint, bone parent or rigid constraint can implement the same relation. 
 
 For two hands, drive the weapon from the primary hand and solve the support arm to a second fixed grip. Check both contacts independently. For dual wielding, bind each weapon to its own hand. End the hold only at an intentional release, throw, handoff or regrip. Keep world motion continuous across changes of parent. Register a new hold on contact. Never split a continuous hold to hide drift.
 
+## Give the free hand a job
+
+An empty hand in the air makes a one-handed blade look unfinished. If the blade has a scabbard, let the free hand hold it at the hip from the first frame to the last, ready to sheathe:
+
+- **Hold.** The scabbard goes through the belt at the hip of the free hand, its tail back, a little outward and down (about 20 and 25 degrees). The hand closes just under the mouth, forearm from behind, elbow out. Attach the scabbard to that hand as rigidly as the blade to the other.
+- **Every cut.** The hand draws the scabbard back along its own line by 5 to 12 cm, so that scabbard, shoulders and blade make one line. During the draw itself it is about 20 cm, with the edge turned outward so that the blade leaves level.
+- **Sheathing.** Lay the back of the blade on the scabbard hand near the guard. Draw the blade out forward to the sword side until its tip falls into the mouth. Then bring it home along one line: quick at first, slow for the last hand's width, then a stop. Eyes stay ahead.
+- **Blade and scabbard share one curve.** While the blade is inside, move it only along that arc: a turn about the arc's center, never a straight slide.
+- **The hand may turn round the scabbard** while the blade goes in, up to about 60 degrees. A scabbard is a tube. Without that turn the wrist goes past its end. This is the one exception to the fixed hold: key the turn, and keep the hand's place along the scabbard.
+- **Check** the scabbard against thigh, hip and floor in every low stance, and the drawn blade against the hand while it slides in.
+
 ## Verify every hold on the reopened action
 
 Use [reopen_action.py](../scripts/reopen_action.py) with [grip_check.py](../scripts/grip_check.py). On the editable copy, save a JSON string in the active Blender Action's custom property `weapon_grips`. The readback helper automatically checks the saved rows. Pass `--armed` on every equipped action so missing registrations fail. Each row contains the two object names, hand width in world units, and the inclusive first and last held frames. For example, a two-handed hammer loop displayed on 1–24 with closure at 25 could use these measured markers and widths.

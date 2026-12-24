@@ -2,6 +2,8 @@
 
 The hair is the first thing people see and the thing that fails most often. Plan at least half of the modelling time for it.
 
+**Measure, don't remember.** Lay the drawing over the head (`match.py`, or the drawing beside `layout.json`) and write one row a lock: root, tip, both edges, length, width. Hair built from memory was wrong each time.
+
 ## Three ways it goes wrong
 
 1. **The helmet.** From the front fine, from the side a smooth cap with spikes glued on. Cause: the locks all lie at one depth.
@@ -21,6 +23,10 @@ Take the drawing's hair as one black shape, from the front and from the side. Ho
 - A cross-section like a flat lens with a slight ridge along the outside: the ridge catches light and gives the hard two-tone look of a cel.
 
 `kit.lock` takes the curve, the widths and the thickness. Write the locks as a table (root, tip, bend, width), one row a lock: then you can mend row 23 without touching the others.
+
+- **The feet of the locks make the hairline, and they lead away from it.** Only a fringe points into the face. The edge of the dark core never shows: let bare skin go up as high as the forehead is free, and let the core start behind that.
+- **A lock whose broad side looks up or down shows as a sliver.** Turn it a quarter round its own line (`twist`, or another `out`).
+- **Shaved sides are no locks**: one thin skin in the hair's dark tone with a jagged edge, short strokes painted on the way the hair grows.
 
 ## The script
 
@@ -57,7 +63,16 @@ Hair that stands off the head buries a strap. Before `put_all`, press the locks 
 4. **The small ones**: at the forehead, temples, before the ears, at the nape. Thin, short, all of different length.
 5. **The strays**: three to six thin ones that leave the shape.
 
-A full head has 50 to 90 locks. More than that and the 10,000 triangles leave each one so few that small locks turn into shards: better sixty good ones than a hundred and sixty splinters. Rows on both sides, but never mirrored exactly: turn, shorten and shift one side a little.
+Rows on both sides, but never mirrored exactly: turn, shorten and shift one side a little.
+
+## Few triangles
+
+Hair gets about half of a blocky character's 5,000 triangles (2,000 to 3,200) and a third of a muscular one's 10,000. That is 60 to 120 locks.
+
+- **Give the rows to the locks people see.** The ones that make the outline and the ones round the face get the most, 5 to 7. Those in the middle of the back get 3.
+- **A lock with few rows looks soft as long as its light is soft.** `kit.lock` is a leaf of three lines, left edge, ridge, right edge, with the light of a rounder lock on it. A flat light of its own shows every facet.
+- **The under side only where it is seen** (`under=False` for a lock that lies on others). The 8 to 20 big ones that stand off need one: without it the sky comes in between them and the locks behind, as soon as you look from the side.
+- Better sixty good ones than a hundred and sixty splinters.
 
 ## The edges
 
@@ -77,7 +92,11 @@ A full head has 50 to 90 locks. More than that and the 10,000 triangles leave ea
 
 ## Look at it like this
 
-Eight sides, plain grey, one light from the side (`views.py --turn 8 --mode clay`). Then only the outline, black. Then from above and from a bit below. Ask at every picture: is there a bald gap, a straight line, a row of equal teeth, a lock that floats? The view from behind and above is where nobody looked before you.
+`views.py --holes` looks at the head from 72 sides and names every gap where bare skin or sky shows through. Skin: none may stay. Then count by eye the tips that poke out of other locks: three at most.
+
+Now look yourself: eight sides, plain grey, one light from the side (`views.py --turn 8 --mode clay`). Then only the outline, black. Then from above and from a bit below. Ask at every picture: is there a bald gap, a straight line, a row of equal teeth, a lock that floats? The view from behind and above is where nobody looked before you.
+
+**Players may wear their own head under it.** Roblox's block head is round: between two edges a flat face of your own lies up to 0.045 inside it, and what lies on yours sinks into theirs and shows in streaks. A shaved side, a nape or a tight lock gets a column of points at least every 28 degrees and stands 0.013 to 0.02 off the round head. The grey body of this skill wears that head already.
 
 ## Paint
 

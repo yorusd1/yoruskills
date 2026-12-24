@@ -253,6 +253,7 @@ def inside_frame(path):
 
 def lay(g):
     import cv2
+    import common
     import find_blender
     os.makedirs(g.out, exist_ok=True)
     n, m = g.size, round(g.size * 0.04)
@@ -275,6 +276,10 @@ def lay(g):
         w = w * w * (3 - 2 * w)
         full = np.full((n, n, 3), want, np.float32)
         full[m:n - m, m:n - m] = im * w + want * (1 - w)                         # at its edge the picture runs into plain skin, which goes on round the head
+        red = common.strong_red(full).mean()
+        if red > 0.0005:
+            print(f"NOTE: {red:.2%} of the {mood} face is a full, clean red. Roblox's check may take it for blood" + ("; now it is a little less full" if g.calm_reds else ": --calm-reds 1 holds it a little less full"))
+            full = common.calm_red(full) if g.calm_reds else full
         f = os.path.abspath(os.path.join(g.out, f"face_{mood}.png"))
         cv2.imwrite(f, np.clip(full + 0.5, 0, 255).astype(np.uint8)[..., ::-1])
         paths.append(f)
@@ -286,7 +291,7 @@ def lay(g):
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("step", choices=["example", "layout", "blink", "lay"]), a.add_argument("file"), a.add_argument("--out"), a.add_argument("--calm"), a.add_argument("--face"), a.add_argument("--blink")
-    a.add_argument("--look", default="calm", choices=sorted(LOOKS)), a.add_argument("--skin", default=""), a.add_argument("--size", type=int, default=2048)
+    a.add_argument("--look", default="calm", choices=sorted(LOOKS)), a.add_argument("--skin", default=""), a.add_argument("--size", type=int, default=2048), a.add_argument("--calm-reds", type=int, default=0)
     g = a.parse_args()
     if g.step == "example":
         if os.path.exists(g.file):

@@ -14,6 +14,7 @@
         Checks that nothing moved, brings each piece back to the tones that were sent (an image model keeps the drawing and shifts the colours), closes the seams, puts the picture on the model.
         -> FOLDER/body.png, FOLDER/took.jpg (sent, painted, taken) and the blend file wearing it
         --keep-tones 0 takes the painter's own colours, 1 the ones that were sent
+        --calm-reds 1 holds full, clean reds a little less full: Roblox's picture check may take them for blood. Without it their share is only named
         What the painter added in a colour that piece never had (a buckle, goggles) goes out again and is named; --keep-added 1 leaves it in
 
 Run it with normal Python (numpy, opencv-python). It starts Blender by itself for the mesh.
@@ -710,6 +711,14 @@ def take(g):
     cv2.imwrite(f, out)
     s = 900
     cv2.imwrite(os.path.join(g.out, "took.jpg"), np.hstack([cv2.resize(x, (s, s), interpolation=cv2.INTER_AREA) for x in (sent, got, out)]), [1, 92])
+    import common
+    red = common.strong_red(out[..., ::-1]) & on
+    if g.calm_reds and red.any():
+        out = common.calm_red(out[..., ::-1])[..., ::-1]
+        cv2.imwrite(f, out)
+        print(f"{red.sum() / on.sum():.2%} of the picture was a full red; now it is a little less full (--calm-reds 0 leaves it)")
+    elif red.sum() > 0.0005 * on.sum():
+        print(f"NOTE: {red.sum() / on.sum():.2%} of the picture is a full, clean red. Roblox's check may take it for blood: --calm-reds 1 holds it a little less full.")
     find_blender.run(os.path.abspath(__file__), "wear", os.path.abspath(f), g.skip or "-", blend=os.path.abspath(g.blend))
     print(f"moved by {dx:.1f}, {dy:.1f} pixels (put right); {lost.sum() / max(inside.sum(), 1):.1%} of the pieces came back empty; wrote {f}; the model wears it")
     if added:
@@ -721,7 +730,7 @@ def take(g):
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("step", choices=["lay", "rough", "take"]), a.add_argument("blend"), a.add_argument("--out", required=True), a.add_argument("--size", type=int, default=4096)
-    a.add_argument("--skip", default=""), a.add_argument("--drawing"), a.add_argument("--like"), a.add_argument("--painted"), a.add_argument("--keep-tones", type=float, default=1.0), a.add_argument("--keep-added", type=int, default=0)
+    a.add_argument("--skip", default=""), a.add_argument("--drawing"), a.add_argument("--like"), a.add_argument("--painted"), a.add_argument("--keep-tones", type=float, default=1.0), a.add_argument("--keep-added", type=int, default=0), a.add_argument("--calm-reds", type=int, default=0)
     g = a.parse_args()
     for step, need in (("rough", ("drawing", "like")), ("take", ("painted",))):
         lack = [n for n in need if g.step == step and not getattr(g, n)]

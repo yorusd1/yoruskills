@@ -4,6 +4,8 @@ A Roblox head is nearly a block with a flat front, so an anime face is a flat pi
 
 ## 1. A rough one in hard shapes
 
+**Measure first**, in shares of the face's width and height, from the concept's front view: how high the eye line lies, how it slants from corner to corner, how much of the iris the lid covers, how much white is free, where the brow starts, bends and ends, how wide the mouth is and how high its corners. Faces that were only asked for in words ("sharp eyes, confident") came back with the right hair and the wrong man.
+
 ```
 python S/face.py example C/face.json --look calm        # or hard, or young: the nearest one to start from
 python S/face.py layout  C/face.json --out C/face/rough.png
@@ -26,9 +28,11 @@ The upper and the lower lid run through one point (a pointed, narrow eye) or thr
 
 Where things sit on a Roblox head: eyes a little under the middle (y about 0.45), brows close above, mouth at 0.16 to 0.20, everything within 65 percent of the width, because hair covers the sides. The nose is one small shade and one short line.
 
+**Try it on the head before you pay for anything**: `face.py lay` takes the rough one too. Look with hair and collar on. What is wrong there stays wrong, because the image model finishes a face and doesn't change it.
+
 ## 2. Let the image model draw the real one
 
-First picture: the rough. Second picture: your own finished concept (cut out the front view's head, large). 1:1, 2K is enough.
+First picture: the rough. Second picture: your own finished concept (cut out the front view's head, large). 1:1, 2K is enough. A finished face of another character of yours helps too, as a third one: "take from it only the finish: how the line swells and how flat the colours are".
 
 ```text
 The first picture is the flat texture for the front of a 3D character's head, seen straight on: a square of plain skin in a thin grey frame, with his features blocked in as hard, rough shapes. Everything in it is where it belongs. Draw the finished face over it, the way the lead artist of a big, polished anime draws a hero's close-up, as a clean cel.
@@ -68,6 +72,10 @@ The second picture is the same face with open eyes. It shows the hand and the wi
 Leave out: open eyes, tears, make-up, new lines, letters.
 ```
 
+Look at the rough before you send it: the painter turns every scrap of an old eye corner into a mark. A brow that rests on the eye is wiped away with it; then take only the eyes from the result (below), and the brow stays the calm face's own.
+
+**Refused by a filter?** Closed eyes under an old scar can be read as an injury. Say it peacefully: "closed", "awake and well", "very old and long healed, no wound, no red".
+
 A small break in a line (a mouth that stops for ten pixels) is closed by hand with one stroke in the line's own colour (Pillow or OpenCV); no new picture for that. If the model changed anything besides the eyes, take only the eyes from it: the tool writes a mask (`blink_rough_mask.png`), white where the picture may change.
 
 ## 4. On the head
@@ -77,6 +85,8 @@ python S/face.py lay C/character.blend --face C/face/face.png --blink C/face/bli
 ```
 
 It cuts the frame off, brings the skin to the body's tone (`--skin R,G,B`, or the face's own), lets the picture run into plain skin at its edge so no square shows, and maps it straight onto the head's front. The rest of the head gets plain skin; hair covers most of it.
+
+When it says that a part of the face is a full, clean red (red eyes, a red mark), see "Moderation" in `roblox.md`.
 
 Then look: from the front beside the drawing, from three quarters (the face must not stretch over the edge: move the features inward if it does), and with body and face in one picture: one skin?
 

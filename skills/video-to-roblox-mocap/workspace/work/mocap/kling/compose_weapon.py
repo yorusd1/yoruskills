@@ -47,7 +47,7 @@ if (out / "frames_MANNY").exists():
     label(g, 24, 20, "Source video", (225, 232, 240))
     label(g, 984, 20, f"Unreal mannequin{W_}", (226, 228, 232))
     label(g, 24, 560, f"Roblox R15{W_}", (142, 219, 213))
-    label(g, 984, 560, f"Roblox R6 (legs 60% / arms 50%){W_}", (255, 187, 121))
+    label(g, 984, 560, f"Roblox R6{W_}", (255, 187, 121))
     label(g, 24, 1080 - 48, (f"{a.title}  ·  motion from one video  ·  {a.weapon} turned to the video's direction every frame" if a.weapon else f"{a.title}  ·  motion from one video"),
           (200, 210, 222), 20)
     for x in (958, 959, 960, 961):
@@ -78,7 +78,7 @@ else:
     if a.take:
         g.text((W - 190, 18), f"TAKE  {a.take}", font=font(20), fill=(200, 210, 220))
     for x, w, txt, col in [(0, 960, "Source video", (180, 193, 205)), (960, 480, f"R15 + {a.weapon}", (142, 219, 213)),
-                           (1440, 480, f"R6 legs 60% / arms 50% + {a.weapon}", (255, 187, 121))]:
+                           (1440, 480, f"Roblox R6 + {a.weapon}", (255, 187, 121))]:
         f = font(21)
         while g.textlength(txt, font=f) > w - 30 and f.size > 12:
             f = font(f.size - 1)

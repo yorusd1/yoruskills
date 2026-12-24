@@ -102,6 +102,7 @@ def stand(parts, joints, stand=None):
                                  "Right Arm": (0, 0, arm), "Left Arm": (0, 0, -arm), "Right Leg": (0, 0, leg), "Left Leg": (0, 0, -leg)})
 
 
+# every one of them a pose a person could hold: no joint turned further than it goes
 POSES = {
     "run": {"LowerTorso": (-8, 12, 0), "UpperTorso": (-8, -26, 0), "Head": (6, 14, 0), "RightUpperArm": (52, 0, 8), "RightLowerArm": (88, 0, 0), "LeftUpperArm": (-50, 0, -10), "LeftLowerArm": (80, 0, 0),
             "RightUpperLeg": (-32, 0, 0), "RightLowerLeg": (-62, 0, 0), "RightFoot": (-20, 0, 0), "LeftUpperLeg": (74, 0, 0), "LeftLowerLeg": (-78, 0, 0), "LeftFoot": (8, 0, 0)},
@@ -109,7 +110,7 @@ POSES = {
               "LeftLowerArm": (74, 0, 0), "RightUpperLeg": (-16, 0, 14), "RightLowerLeg": (-24, 0, 0), "RightFoot": (22, 0, -8), "LeftUpperLeg": (40, 0, -10), "LeftLowerLeg": (-46, 0, 0), "LeftFoot": (6, 0, 6)},
     "twist": {"LowerTorso": (-4, -30, 0), "UpperTorso": (-10, -38, 4), "Head": (8, 48, 0), "RightUpperArm": (-44, 0, 40), "RightLowerArm": (125, 0, 0), "LeftUpperArm": (92, 0, 16), "LeftLowerArm": (20, 0, 0),
               "RightUpperLeg": (-26, 0, 12), "RightLowerLeg": (-34, 0, 0), "RightFoot": (18, 0, 0), "LeftUpperLeg": (48, 0, -8), "LeftLowerLeg": (-52, 0, 0), "LeftFoot": (4, 0, 0)},
-    "reach": {"UpperTorso": (12, 0, 0), "Head": (18, 0, 0), "RightUpperArm": (0, 0, 158), "RightLowerArm": (14, 0, 0), "LeftUpperArm": (0, 0, -100), "LeftLowerArm": (30, 0, 0),
+    "reach": {"UpperTorso": (12, 0, 0), "Head": (18, 0, 0), "RightUpperArm": (18.9, 58.1, 168.6), "Right Arm": (5, 0, 158), "RightLowerArm": (14, 0, 0), "LeftUpperArm": (0, 0, -100), "LeftLowerArm": (30, 0, 0),
               "RightUpperLeg": (-10, 0, 20), "RightLowerLeg": (-10, 0, 0), "LeftUpperLeg": (8, 0, -20), "LeftLowerLeg": (-14, 0, 0)},
     "kick": {"LowerTorso": (12, 0, 0), "UpperTorso": (10, -20, 0), "Head": (-14, 10, 0), "RightUpperArm": (-30, 0, 34), "RightLowerArm": (70, 0, 0), "LeftUpperArm": (50, 0, -40), "LeftLowerArm": (96, 0, 0),
              "RightUpperLeg": (104, 0, 0), "RightLowerLeg": (-12, 0, 0), "RightFoot": (26, 0, 0), "LeftUpperLeg": (-14, 0, 0), "LeftLowerLeg": (-10, 0, 0)},
@@ -119,13 +120,15 @@ POSES = {
 
 
 def pose(parts, joints, name):
-    """A named pose for either rig. R6 has no elbows, knees and waist: its limbs take the upper joint's turn and a third of the lower one's."""
-    p = dict(POSES[name])
-    if "Torso" in parts:
-        g = lambda n: A(p.get(n, (0, 0, 0)), float)
-        p = {"Torso": g("LowerTorso"), "Head": g("Head") + g("UpperTorso") * 0.5}
-        for s in ("Left", "Right"):
-            p[s + " Arm"], p[s + " Leg"] = g(s + "UpperArm") + g(s + "LowerArm") * 0.33, g(s + "UpperLeg") + g(s + "LowerLeg") * 0.33
+    """A named pose for either rig. R6 has no elbows, knees and waist: its limbs take the upper joint's turn and a third of the lower one's, or the turn the pose names for them."""
+    turns = POSES[name]
+    if "Torso" not in parts:
+        return posed(parts, joints, turns)
+    g = lambda n: A(turns.get(n, (0, 0, 0)), float)
+    p = {"Torso": g("LowerTorso"), "Head": g("Head") + g("UpperTorso") * 0.5}
+    for s in ("Left", "Right"):
+        p[s + " Arm"] = g(s + " Arm") if s + " Arm" in turns else g(s + "UpperArm") + g(s + "LowerArm") * 0.33
+        p[s + " Leg"] = g(s + "UpperLeg") + g(s + "LowerLeg") * 0.33
     return posed(parts, joints, p)
 
 
@@ -208,7 +211,7 @@ def draw(m, az, k, w, h, x0, y0, mode="clay", fine=2, up=0.0, both=False, lines=
     """One view as an RGBA picture (h, w, 4), see-through where nothing is. x0, y0: the pixel of the body's origin; k: pixels a stud.
 
     m: P (n, 3, 3) corners, N (n, 3, 3) normals, piece (n), colour (n, 3) 0..255, uv (n, 3, 2), image (n) index into images or -1, images [(h, w, 3) uint8, first row on top]
-    mode: clay, flat, painted, lit or ids. both: also draw faces that look away (Roblox does not)."""
+    mode: clay, wire, flat, painted, lit or ids. both: also draw faces that look away (Roblox does not)."""
     a, b, u, v, pic = cut_out(m, az, k, w, h, x0, y0, mode, fine, up, both, lines)
     out = np.zeros((h, w, 4), np.uint8)
     out[a:b, u:v] = pic
@@ -219,6 +222,8 @@ def cut_out(m, az, k, w, h, x0, y0, mode="clay", fine=2, up=0.0, both=False, lin
     """As draw, but only the part of the picture that has something in it: (first row, last, first column, last, picture)."""
     if mode == "ids":
         fine, lines = 1, False
+    wire, mode = mode == "wire", "clay" if mode == "wire" else mode
+    lines = lines and not wire
     right, high, toward = eye(az, up)
     P = m["P"]
     X, Y, Z = x0 + (P @ right) * k, y0 - (P @ high) * k, P @ toward
@@ -260,6 +265,12 @@ def cut_out(m, az, k, w, h, x0, y0, mode="clay", fine=2, up=0.0, both=False, lin
             g = (0.5 + 0.5 * (n @ sun)) ** 1.4
             g = 0.42 + 0.68 * g if mode == "clay" else 0.62 + 0.48 * g
             col *= (g * (1 - 0.5 * front[p].clip(0, 1)))[:, None]
+        if wire:                                                                # how far, in pixels, the nearest edge of its own triangle is
+            x, y = X[s], Y[s]
+            twice = np.abs((x[:, 1] - x[:, 0]) * (y[:, 2] - y[:, 0]) - (x[:, 2] - x[:, 0]) * (y[:, 1] - y[:, 0]))
+            long = np.stack([np.hypot(x[:, i] - x[:, j], y[:, i] - y[:, j]) for i, j in ((1, 2), (2, 0), (0, 1))], 1)
+            edge = (bary * twice[:, None] / np.maximum(long, 1e-6)).min(1) / fine
+            col *= (0.28 + 0.72 * ((edge - 0.35) / 0.5).clip(0, 1))[:, None]
         pic[p, :3], pic[p, 3] = col, 255
     pic = pic.reshape(H, W, 4)
     if lines and mode == "clay":                                                # a thin line where one piece ends on another
@@ -312,6 +323,31 @@ def paint_order(n):
 
 
 # ---------------------------------------------------------------- files
+
+def strong_red(pic):
+    """Where an RGB picture (0..255) holds a full, clean red: hue within 14 degrees of red, saturation over 0.62, not dark."""
+    a = pic[..., :3].astype(np.float32)
+    hi, lo = a.max(-1), a.min(-1)
+    span = np.maximum(hi - lo, 1e-6)
+    off = np.where(a[..., 0] >= hi, np.abs(a[..., 1] - a[..., 2]) / span * 60, 180)
+    return (off < 14) & (span / np.maximum(hi, 1e-6) > 0.62) & (hi > 0.35 * 255)
+
+
+def calm_red(pic):
+    """The picture with its strong reds just under that line. Hue, lightness and brushwork stay, only how full the tone is gives way a little; other colours are not touched."""
+    a = pic[..., :3].astype(np.float32)
+    hi, lo = a.max(-1), a.min(-1)
+    span = np.maximum(hi - lo, 1e-6)
+    sat = span / np.maximum(hi, 1e-6)
+    off = np.where(a[..., 0] >= hi, np.abs(a[..., 1] - a[..., 2]) / span * 60, 180)
+    top = np.minimum(0.612, 0.62 - 1 / np.maximum(hi, 60))                       # rounding alone lifts a dark tone over the line
+    knee = np.minimum(0.58, top - 0.02)
+    held = np.where(sat > knee, knee + (top - knee) * (1 - np.exp(-(sat - knee) / (top - knee))), sat)
+    k = 1 + (held / np.maximum(sat, 1e-6) - 1) * ((19 - off) / 4).clip(0, 1)       # less and less toward orange and purple, so that nothing gets a border
+    out = pic.copy()
+    out[..., :3] = np.floor((hi[..., None] - (hi[..., None] - a) * k[..., None] + 0.5).clip(0, 255))
+    return out
+
 
 def fail(what):
     print("ERROR: " + what, flush=True)

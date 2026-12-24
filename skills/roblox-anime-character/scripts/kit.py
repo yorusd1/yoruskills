@@ -30,6 +30,8 @@ except ImportError:
 
 A = np.asarray
 ROUND = 0.075                                                                   # how round the upright edges of the body's blocks are
+ANKLE = -2.66                                                                   # the lowest anything on a shin may reach: lower down its corner comes out through the sole when the foot bends
+NARROWER = 0.004                                                                # how far the sides of a sleeve's or a leg's lower half stay inside the upper one's at the joint
 
 
 # ---------------------------------------------------------------- the file
@@ -71,6 +73,19 @@ def save(path):
     path = os.path.abspath(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
+
+
+def body_kind():
+    """blocky or muscular: the word body.py left in the file; without it, by the trunk's shape. A block is as broad at the waist as at the chest."""
+    said = bpy.context.scene.get("body")
+    if said in ("blocky", "muscular"):
+        return said
+    o = bpy.data.objects.get("UpperTorso") or bpy.data.objects.get("Torso")
+    if not o or o.type != "MESH":
+        return "blocky"
+    V = A([o.matrix_world @ v.co for v in o.data.vertices])
+    wide = [np.ptp(V[np.abs(V[:, 2] - z) < 0.25, 0]) if (np.abs(V[:, 2] - z) < 0.25).any() else 0 for z in (-0.45, 0.55)]
+    return "muscular" if 0 < wide[0] < wide[1] - 0.1 else "blocky"
 
 
 def collection(name):
@@ -122,7 +137,24 @@ def put(part, piece, shape, cloth, colour=None, sharp=50, where="OUTFIT"):
     me.update()
     ob = bpy.data.objects.new(name, me)
     collection(where).objects.link(ob)
+    if shape.shin is not None:
+        _pull_up(part.replace("Foot", "LowerLeg"), shape.shin + 0.02)
     return ob
+
+
+def _pull_up(part, z):
+    """Lets the lower end of a bare limb stop at the height z, inside its clothes."""
+    o = bpy.data.objects.get(part)
+    if o is None or o.type != "MESH":
+        return
+    V = np.empty(len(o.data.vertices) * 3, np.float32)
+    o.data.vertices.foreach_get("co", V)
+    V = V.reshape(-1, 3)
+    up = z - o.matrix_world.translation.z
+    low, q = V[:, 2].min(), V[:, 2] < up
+    V[q, 2] = up + (V[q, 2] - low) * 0.15
+    o.data.vertices.foreach_set("co", V.ravel())
+    o.data.update()
 
 
 def pieces(*where):
@@ -148,7 +180,12 @@ def joints(places):
 class Shape:
     """Points V (n, 3), faces F (m, 4; the fourth is -1 in a triangle), a flat picture place for every face corner UV (m, 4, 2) in studs, and the number of the
     flat strip each face lies in. Faces turn against the clock seen from outside. Shapes add up: a + b is one piece whose strips lie side by side.
-    N (m, 4, 3): a normal for every corner, when the shape brings its own; else put() works them out."""
+    N (m, 4, 3): a normal for every corner, when the shape brings its own; else put() works them out. shin: how low the shin goes that ends inside it (shoe())."""
+    shin = None
+
+    def _with(self, shin):
+        self.shin = shin
+        return self
 
     def __init__(self, V, F, UV, I=None, names=("side",), N=None):
         self.V, self.F, self.UV, self.N = A(V, float), A(F, int), A(UV, float), N
@@ -160,20 +197,51 @@ class Shape:
         gap = self.UV[..., 0].max() + 0.06 - o.UV[..., 0].min() if len(self.F) else 0
         F = np.where(o.F < 0, -1, o.F + len(self.V))
         N = None if self.N is None and o.N is None else np.concatenate([shade(q) if q.N is None else q.N for q in (self, o)])
-        return Shape(np.vstack([self.V, o.V]), np.vstack([self.F, F]), np.concatenate([self.UV, o.UV + [gap, 0]]), np.r_[self.I, o.I + len(self.names)], self.names + o.names, N)
+        return Shape(np.vstack([self.V, o.V]), np.vstack([self.F, F]), np.concatenate([self.UV, o.UV + [gap, 0]]), np.r_[self.I, o.I + len(self.names)], self.names + o.names, N)._with(
+            self.shin if self.shin is not None else o.shin)
 
     def __radd__(self, o):
         return self if o == 0 else o + self                                      # so that sum([...]) works
 
     def moved(self, f):
         """The same shape with its points put through f (points in, points out)."""
-        return Shape(f(self.V.copy()), self.F, self.UV, self.I, self.names)
+        return Shape(f(self.V.copy()), self.F, self.UV, self.I, self.names)._with(self.shin)
 
     def mirrored(self):
         """The same shape on the body's other side. It keeps its flat strips: sheet.py gives both sides one painted picture."""
         order = np.where(self.F[:, 3:] < 0, [0, 2, 1, 3], [0, 3, 2, 1])          # the first corner stays first: so each four-sided face folds along the same line as its twin
         turn = lambda q: np.take_along_axis(q, order[..., None], 1)
-        return Shape(self.V * [-1, 1, 1], np.take_along_axis(self.F, order, 1), turn(self.UV), self.I, self.names, None if self.N is None else turn(self.N) * [-1, 1, 1])
+        return Shape(self.V * [-1, 1, 1], np.take_along_axis(self.F, order, 1), turn(self.UV), self.I, self.names, None if self.N is None else turn(self.N) * [-1, 1, 1])._with(self.shin)
+
+
+    def cut(self, low=None, high=None):
+        """What lies between two heights. The cut edges stay open: see tight() for one that is rolled in."""
+        N = shade(self) if self.N is None else self.N
+        X = np.concatenate([self.V[self.F], self.UV, N], 2)                      # every corner with all that hangs on it: its place, its flat place, its normal
+        rows, strips = [], []
+        for x, f, i in zip(X, self.F, self.I):
+            p = x[f >= 0]
+            for edge, way in ((low, 1), (high, -1)):
+                if edge is None or not len(p):
+                    continue
+                d, q = (p[:, 2] - edge) * way, []
+                for k in range(len(p)):
+                    m = (k + 1) % len(p)
+                    if d[k] >= 0:
+                        q.append(p[k])
+                    if d[k] * d[m] < 0:
+                        u, v = (k, m) if d[k] < 0 else (m, k)                    # always from the same end, so that both faces at an edge get the same point
+                        q.append(p[u] + (p[v] - p[u]) * (d[u] / (d[u] - d[v])))
+                p = A(q).reshape(-1, X.shape[2])
+            for j in range(1, len(p) - 1, 2):                                    # five corners become a face with four and one with three
+                r = p[[0, j, j + 1, min(j + 2, len(p) - 1)]]
+                rows.append((r, j + 2 < len(p)))
+                strips.append(i)
+        if not rows:
+            return Shape(np.zeros((0, 3)), np.zeros((0, 4)), np.zeros((0, 4, 2)), None, self.names)
+        X, F = np.stack([r for r, _ in rows]), np.arange(4 * len(rows)).reshape(-1, 4)
+        F[[not four for _, four in rows], 3] = -1
+        return tidy(Shape(X[..., :3].reshape(-1, 3), F, X[..., 3:5], A(strips, int), self.names, X[..., 5:]))
 
 
 def shade(s, sharp=50):
@@ -346,7 +414,7 @@ def tube(limb, rows, wall=0.035, top="open", bottom="open", inside=0.2, corner=N
     corner: how round its upright edges are at the block, None: like the body's own. More looks softer, but then the body's edges need more distance (0.2 wants 0.05).
     top, bottom: "open" (a thick edge and an inner side, `inside` deep, closed there), "closed", "plain" (nothing: the edge lies under something), or for the top
     "joint": a round head that reaches up into the piece above and turns with the joint, so that a bent elbow, knee or hip stays closed. End the piece above right at
-    the joint. Folds: lay them on with folds(). For a shape of your own put more points in: step (rows at even steps), side and round (faces along a side, in a corner).
+    the joint and keep the sides of this one 0.004 inside its sides (halves(), sleeves() and trousers() do both). Folds: lay them on with folds(). For a shape of your own put more points in: step (rows at even steps), side and round (faces along a side, in a corner).
     start, end: only from one direction to another, in degrees (0 in front, 90 at its left, 180 behind): an open jacket, a coat tail, a cape. Closed all round."""
     (x, y, a, b), corner = box_of(limb), _corner(limb, corner)
     q = A([(r[0], r[1], r[1], r[1]) if len(r) == 2 else r for r in sorted(rows)], float)
@@ -437,23 +505,141 @@ def waist(off=0.012):
     return strip(np.stack(rings), True, "joint") + cap(rings[-1], 1, "end")
 
 
+def four(row):
+    """A row with its three distances written out: (height, sides, front, behind)."""
+    return (row[0], row[1], row[1], row[1]) if len(row) == 2 else tuple(row)
+
+
+def halves(rows, joint, above=None, gap=NARROWER):
+    """A limb's rows cut at a joint, for two pieces: (above, below), each with its row right at the joint. When the joint bends, the flat sides of the two slide over each
+    other for half a stud. Where they lie in one plane there, a game flickers between them. So from the joint on, as long as the sides hardly change, both run dead straight,
+    the lower one a hair (gap) inside. Front and back stay as asked. above: the upper piece's rows, when it is another garment part with rows of its own, as a seat."""
+    r = sorted(four(x) for x in rows)
+    here = tuple(float(np.interp(joint, [x[0] for x in r], [x[i] for x in r])) for i in (1, 2, 3))
+    up = sorted(four(x) for x in above) if above else [(joint, *here)] + [x for x in r if x[0] > joint + 0.02]
+    low, side = [x for x in r if x[0] < joint - 0.02] + [(joint, *here)], up[0][1]
+
+    def level(part, to):
+        out, same = [], True
+        for z, s, f, k in part:
+            same = same and abs(s - side) < 0.016
+            out.append((z, to if same else s, f, k))
+        return out
+    return level(up, side), level(low[::-1], side - gap)[::-1]
+
+
+def sleeves(rows, wall=0.035, top="closed", bottom="open", **more):
+    """A pair of sleeves cut for the elbow. rows: (height, off ...) of one arm from the shoulder (1.0) to the cuff (-0.7 at the most); a short sleeve ends above the elbow
+    (0.014). Gives {body part: shape} for put()."""
+    elbow = 0.014
+    if min(x[0] for x in rows) > elbow - 0.03:
+        out = {"LeftUpperArm": tube("LeftUpperArm", rows, wall, top, bottom, **more)}
+    else:
+        up, low = halves(rows, elbow)
+        out = {"LeftUpperArm": tube("LeftUpperArm", up, wall, top, "closed", **more), "LeftLowerArm": tube("LeftLowerArm", low, wall, "joint", bottom, **more)}
+    return {**out, **{n.replace("Left", "Right"): s.mirrored() for n, s in out.items()}}
+
+
 def trousers(rows, seat=None, wall=0.035, **more):
     """A pair of trousers cut for the joints. rows: (height, off ...) of one leg from the hip (-1.0) to the hem. Gives {body part: shape} for put().
     seat: the rows of the part on the hips. Left out, it ends under a belt whose upper edge lies at -0.63; on the muscular body it lies over the waistband, edge at -0.50."""
     seat = seat or (((-0.50, -0.065, 0.02, 0.02), (-0.535, -0.047, 0.034, 0.034), (-0.70, -0.03, 0.04, 0.04), (-0.745, -0.01, 0.03, 0.03), (-1.0, 0.04, 0.04, 0.04)) if slim() else
                     ((-0.59, 0.0), (-0.70, 0.03), (-1.0, 0.04)))
-    r = sorted(tuple(x) for x in rows)
-    mean = lambda z, i: float(np.interp(z, [x[0] for x in r], [x[min(i, len(x) - 1)] for x in r]))
-    at = lambda z: (z, *(mean(z, i) for i in (1, 2, 3)))
-    hip, knee, low = -1.0, -1.87, r[0][0]
+    hip, knee, low = -1.0, -1.87, min(x[0] for x in rows)
+    long = low < knee - 0.03
+    seat, leg = halves(rows, hip, seat, NARROWER + 0.001)                        # the block of the thigh is 0.001 broader than that of the hips
+    seat[0] = (min(seat[0][0], -1.008), *seat[0][1:])                            # a hair below the bare hips, or skin flickers through the seat from below
+    thigh, shin = halves(leg, knee) if long else (leg, None)
     out = {"LowerTorso": tube("LowerTorso", seat, wall, "closed", "closed", **more) + waist(),
-           "LeftUpperLeg": tube("LeftUpperLeg", [at(max(knee, low))] + [x for x in r if max(knee, low) + 0.02 < x[0] < hip - 0.02] + [at(hip)], wall, "joint", "open" if low > knee else "closed", **more)}
-    if low < knee:
-        out["LeftLowerLeg"] = tube("LeftLowerLeg", [x for x in r if x[0] < knee - 0.02] + [at(knee)], wall, "joint", "open", **more)
+           "LeftUpperLeg": tube("LeftUpperLeg", thigh, wall, "joint", "closed" if long else "open", **more)}
+    if long:
+        out["LeftLowerLeg"] = tube("LeftLowerLeg", shin, wall, "joint", "open", **more)
     for n in list(out):
         if n.startswith("Left"):
             out[n.replace("Left", "Right")] = out[n].mirrored()
     return out
+
+
+def bare(part):
+    """The body part itself, read back out of the file as a shape."""
+    o = bpy.data.objects.get(part)
+    if o is None or o.type != "MESH":
+        common.fail(f"there is no body part {part} in this file: open it with run.py ... --open body.blend")
+    me, many = o.data, len(o.data.polygons)
+    first, n, strips = np.empty(many, int), np.empty(many, int), np.zeros(many, int)
+    me.polygons.foreach_get("loop_start", first)
+    me.polygons.foreach_get("loop_total", n)
+    if "strip" in me.attributes:
+        me.attributes["strip"].data.foreach_get("value", strips)
+    at = np.where(np.arange(4) < n[:, None], first[:, None] + np.arange(4), first[:, None])
+    of, uv = np.empty(len(me.loops), int), np.empty(len(me.loops) * 2)
+    me.loops.foreach_get("vertex_index", of)
+    me.uv_layers[0].data.foreach_get("uv", uv)
+    F = of[at]
+    F[n < 4, 3] = -1
+    N = A([v.vector for v in me.corner_normals])
+    return Shape(A([o.matrix_world @ v.co for v in me.vertices]), F, uv.reshape(-1, 2)[at], strips, str(me.get("strips", "side")).split(","), N[at])
+
+
+def tight(part, off=0.02, low=None, high=None, bridge=2):
+    """Tight cloth, for put(): the body part's own skin, `off` further out, so that the muscles read through it. (A tube() is measured from the block and buries them.)
+    low, high: the heights where it ends, with a rolled edge there; left out, it goes as far as the body part. The round head in a joint comes along, so it bends as the
+    bare body does. bridge: how much it spans the grooves, as stretched cloth does (0: it follows every one)."""
+    s = bare(part)
+    V, F = s.V.copy(), s.F
+    X = V[np.where(F < 0, F[:, 2:3], F)]
+    W = np.cross(X[:, 2] - X[:, 0], X[:, 3] - X[:, 1])
+    n, (f, k) = unit(W), np.nonzero(F >= 0)
+    out = np.zeros_like(V)
+    np.add.at(out, F[f, k], W[f])
+    out = unit(out)
+    least = np.ones(len(V))
+    np.minimum.at(least, F[f, k], (out[F[f, k]] * n[f]).sum(1))                 # at an edge a point goes further, so that both sides move out by `off`
+    a, b = F[f, k], F[f, np.where(k + 1 < (F >= 0).sum(1)[f], k + 1, 0)]
+    a, b = np.r_[a, b], np.r_[b, a]
+    many = np.bincount(a, minlength=len(V)).clip(1)
+    for _ in range(bridge):
+        mean = np.stack([np.bincount(a, V[b, i], len(V)) for i in range(3)], 1) / many[:, None]
+        V += out * (((mean - V) * out).sum(1).clip(0) * 0.5)[:, None]            # only outward: what lies in a groove comes up
+    soft = Shape(V + out * (off / least.clip(0.6))[:, None], F, s.UV, s.I, s.names)
+    soft.N = unit(s.N + shade(soft, 70)) if bridge else s.N                       # the light on it is calmer than on the skin
+    s = soft.cut(low, high)
+    (x, y), hems = box_of(part)[:2], 0
+    for z, up in ((low, -1), (high, 1)):
+        q = np.nonzero(np.abs(s.V[:, 2] - z) < 1e-6)[0] if z is not None else []
+        if len(q) < 4:
+            continue
+        p = s.V[q][:, :2] - [x, y]
+        p = p[np.argsort(np.arctan2(p[:, 0], -p[:, 1]))]
+        ring = lambda d, lift: np.c_[p * (1 - d / np.linalg.norm(p, axis=1, keepdims=True)) + [x, y], np.full(len(p), z + up * lift)]
+        R = [ring(0, 0), ring(off * 0.4, off * 0.5), ring(off + 0.012, 0)]
+        hems = hems + strip(np.stack(R if up > 0 else R[::-1]), True, "hem")
+    return s + hems
+
+
+def shirt(sleeve=0.30, hem=None, off=0.02, **more):
+    """A tight shirt for the muscular body, both rigs. sleeve: the height its sleeves end at (0.30 short, -0.60 long, None: no sleeves). hem: where the shirt ends; left out,
+    it goes down inside the trousers. Gives {body part: shape} for put()."""
+    r15 = bpy.data.objects.get("UpperTorso") is not None
+    out = {"UpperTorso": tight("UpperTorso", off, hem, **more)} if r15 else {"Torso": tight("Torso", off, -0.50 if hem is None else hem, **more)}
+    if sleeve is not None:
+        elbow = 0.014
+        arm = {"LeftUpperArm": tight("LeftUpperArm", off, sleeve if sleeve > elbow + 0.03 else None, **more)} if r15 else {"Left Arm": tight("Left Arm", off, sleeve, **more)}
+        if r15 and sleeve <= elbow + 0.03:
+            arm["LeftLowerArm"] = tight("LeftLowerArm", off, sleeve, **more)
+        out.update({**arm, **{n.replace("Left", "Right"): s.mirrored() for n, s in arm.items()}})
+    return out
+
+
+def shoe(rows=((-2.93, 0.03, 0.12, 0.03), (-2.82, 0.03, 0.11, 0.03), (-2.62, 0.035, 0.05, 0.035)), shin=0.02, **more):
+    """The left shoe, or the foot of a boot, for "LeftFoot". A round head comes out of its top and turns inside what comes down the shin, as in an elbow: without it a bent
+    foot opens a gap over the heel. rows as for tube(); the ones given here are a plain low shoe whose upper edge goes over the end of the shaft.
+    shin: how far the shaft or the trouser leg stands off the shin there. Let that one end at ANKLE (-2.66), never lower, or its corner comes out through the sole.
+    put() lets the bare shin end in there too."""
+    x, y, a, b = box_of("LeftLowerLeg")
+    a, b = a + shin - 0.012, b + shin - 0.012
+    head = [np.c_[section(a - 0.075 * np.sin(v), b * np.cos(v), ROUND, (-1, 0), 1, 1) + [x, y], np.full(9, -2.797 + b * np.sin(v))] for v in np.radians([15, 44, 72])]      # narrower toward its top: a foot also rolls
+    return (tube("LeftFoot", rows, top="closed", bottom="closed", **more) + strip(np.stack(head), True, "joint") + cap(head[-1], 1, "end"))._with(ANKLE)
 
 
 def hip_split(rows, wall=0.035, front=100, lap=14, limb="LowerTorso", opening=0, **more):
@@ -474,11 +660,53 @@ def at(limb, around, z, off=0.0, corner=None):
     return A([x + np.interp(around % 360, g, p[:, 0]), y + np.interp(around % 360, g, p[:, 1]), z])
 
 
-def loop(limb, z, off=0.0, tilt=0.0, corner=None):
-    """A closed line round a body part, for a belt or a cuff: the same 13 columns as a tube there. tilt: how much lower it hangs in front."""
+def loop(limb, z, off=0.0, tilt=0.0, corner=None, high=None):
+    """A closed line round a body part, for a belt or a cuff: the same 13 columns as a tube there. tilt: how much lower it hangs in front.
+    It follows the plain block. high: the height of the band that is to lie on it. With it the line follows what is really there, the muscles and every piece put on so
+    far: for a belt, a wrap or a bracer on the muscular body, which would stand off at the corners. So put those on last."""
     (x, y, a, b), corner = box_of(limb), _corner(limb, corner)
     p = section(a + off, b + off, corner + off, (-np.sign(x), 0) if abs(x) > 0.05 else (0, 1))
+    far = reach(limb, z, high) if high else None
+    if far is not None:
+        turn, n = np.linspace(0, 2 * np.pi, len(far), endpoint=False), len(p)
+        g, need = np.arctan2(p[:, 0], -p[:, 1]) % (2 * np.pi), lambda t: np.interp(t % (2 * np.pi), np.r_[turn, 2 * np.pi], np.r_[far, far[0]]) + off
+        r = need(g)
+        for _ in range(4):                                                      # the straight line between two of its points must clear what bulges in between
+            more = np.zeros(n)
+            for i in range(n):
+                j = (i + 1) % n
+                u, v = [r[k] * A([np.sin(g[k]), -np.cos(g[k])]) for k in (i, j)]
+                q = u + (v - u) * np.linspace(0, 1, 9)[1:-1, None]
+                short = max(0.0, (need(np.arctan2(q[:, 0], -q[:, 1])) - np.linalg.norm(q, axis=1)).max())
+                more[[i, j]] = np.maximum(more[[i, j]], short)
+            r += more
+        p = np.c_[np.sin(g), -np.cos(g)] * r[:, None]
     return np.c_[p + [x, y], z + tilt * p[:, 1] / (b + off)]
+
+
+def reach(limb, z, high, n=120):
+    """How far the body part and all it wears so far stand out from its middle, between two heights: n distances, from the front round by its left. None when nothing is there."""
+    x, y = box_of(limb)[:2]
+    on = ("UpperTorso", "LowerTorso") if limb in ("UpperTorso", "LowerTorso") else (limb,)
+    far = np.zeros(n)
+    for o in pieces() if bpy else []:
+        if o.name.split("__")[0] not in on:
+            continue
+        o.data.calc_loop_triangles()
+        P = A([o.matrix_world @ v.co for v in o.data.vertices])[A([t.vertices for t in o.data.loop_triangles], int).reshape(-1, 3)]
+        for h in np.linspace(z - high / 2, z + high / 2, 7):
+            d = P[..., 2] - h
+            up = (d > 0).sum(1)
+            q = (up == 1) | (up == 2)
+            if not q.any():
+                continue
+            T, d, i = P[q], d[q], ((d[q] > 0) == (up[q] == 1)[:, None]).argmax(1)      # the corner that is alone on its side of the cut
+            k = np.arange(len(T))
+            ends = [T[k, i] + (T[k, (i + s) % 3] - T[k, i]) * (d[k, i] / (d[k, i] - d[k, (i + s) % 3]))[:, None] for s in (1, 2)]
+            c = (ends[0][:, None] + (ends[1] - ends[0])[:, None] * np.linspace(0, 1, 17)[None, :, None]).reshape(-1, 3)[:, :2] - [x, y]
+            np.maximum.at(far, np.round(np.arctan2(c[:, 0], -c[:, 1]) / (2 * np.pi) * n).astype(int) % n, np.linalg.norm(c, axis=1))
+    got = np.flatnonzero(far)
+    return np.interp(np.arange(n), np.r_[got - n, got, got + n], np.tile(far[got], 3)) if len(got) > n / 4 else None
 
 
 # ---------------------------------------------------------------- bands, plates, cords
@@ -786,16 +1014,16 @@ def demo(path):
         put(n, "trousers", s, "cloth_blue", (52, 70, 110))
     put("LowerTorso", "belt", band(loop("LowerTorso", -0.69, 0.045), 0.17, 0.05, closed=True), "leather", (96, 60, 40))
     put("LowerTorso", "buckle", plate([(-0.13, -0.79), (0.13, -0.79), (0.13, -0.59), (-0.13, -0.59)], "front", "LowerTorso", 0.09, 0.04, 0.015), "steel", (170, 176, 186))
-    shaft = tube("LeftLowerLeg", [(-2.82, 0.03), (-2.70, 0.035), (-2.45, 0.05), (-2.24, 0.08)], bottom="closed", inside=0.12)
-    shoe = tube("LeftFoot", [(-2.92, 0.05, 0.16, 0.05), (-2.84, 0.05, 0.16, 0.05), (-2.74, 0.055, 0.10, 0.055), (-2.69, 0.045, 0.05, 0.045)], top="closed", bottom="closed")
+    shaft = tube("LeftLowerLeg", [(ANKLE, 0.035), (-2.45, 0.05), (-2.24, 0.08)], bottom="closed", inside=0.12)
+    foot = shoe([(-2.92, 0.05, 0.16, 0.05), (-2.84, 0.05, 0.16, 0.05), (-2.72, 0.055, 0.10, 0.055), (-2.62, 0.05, 0.06, 0.05)], shin=0.035)
     sole = tube("LeftFoot", [(-3.0, 0.07, 0.19, 0.07), (-2.90, 0.07, 0.19, 0.07)], top="closed", bottom="closed")
-    for part, piece, s, cloth, colour in (("LowerLeg", "boot_shaft", shaft, "leather", None), ("Foot", "boot", shoe, "leather", None), ("Foot", "sole", sole, "rubber", (40, 38, 42))):
+    for part, piece, s, cloth, colour in (("LowerLeg", "boot_shaft", shaft, "leather", None), ("Foot", "boot", foot, "leather", None), ("Foot", "sole", sole, "rubber", (40, 38, 42))):
         put("Left" + part, piece, s, cloth, colour)
         put("Right" + part, piece, s.mirrored(), cloth)
     on = lambda around, z: at("LeftUpperArm", around, z, 0.07)
-    up = tube("LeftUpperArm", [(0.014, 0.07), (0.5, 0.06), (0.98, 0.055), (1.05, 0.02)], top="closed", bottom="closed")
-    put("LeftUpperArm", "sleeve", folds(up, [([on(70, 0.10), on(20, 0.18), on(-40, 0.40)], 0.05, 0.15)]), "cloth_red", (178, 48, 44))
-    put("LeftLowerArm", "sleeve", tube("LeftLowerArm", [(-0.62, 0.05), (-0.5, 0.075), (-0.25, 0.06), (0.014, 0.065)], top="joint"), "cloth_red")
+    arm = sleeves([(-0.62, 0.05), (-0.5, 0.075), (-0.25, 0.06), (0.014, 0.07), (0.5, 0.06), (0.98, 0.055), (1.05, 0.02)])
+    put("LeftUpperArm", "sleeve", folds(arm["LeftUpperArm"], [([on(70, 0.10), on(20, 0.18), on(-40, 0.40)], 0.05, 0.15)]), "cloth_red", (172, 74, 66))
+    put("LeftLowerArm", "sleeve", arm["LeftLowerArm"], "cloth_red")
     put("LeftLowerArm", "cuff", band(loop("LeftLowerArm", -0.6, 0.04), 0.13, 0.05, closed=True), "cloth_white", (226, 224, 216))
     put("Head", "scalp", tube((0, 0, 0.58, 0.58), [(1.72, 0.012), (2.0, 0.006), (2.13, -0.12), (2.19, -0.32)], top="closed", bottom="closed", corner=0.30), "hair_dark", (44, 34, 48))
     rng = np.random.default_rng(3)

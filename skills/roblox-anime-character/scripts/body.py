@@ -164,6 +164,7 @@ def main():
     except (ValueError, AssertionError):
         common.fail("--size wants width x height, for example 5040x2160")
     kit.empty_file()
+    kit.bpy.context.scene["body"] = a.body                                         # export.py takes its triangle limit from this
     shapes = blocky(a.rig) if a.body == "blocky" else muscular(a.rig)
     lay = layout_for(a.rig, a.body, size)
     for n in lay["parts"]:
