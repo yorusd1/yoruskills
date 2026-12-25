@@ -21,6 +21,8 @@ render beside the video before calling a take done, and say plainly what was che
 | R6 tops | the bake's last lines | how far each block's top leaves its joint, forward, back, down and up | in a fight arms go up to about 1.2 studs and legs 1.3, half of it or less in calm takes; near 0 everywhere: the wrong armature was read |
 | R6 blocks that spin | look at a fast punch | a block turning about its own line while its arm hardly moves | the rule carries blocks along without turning; if one spins, an older `r6_follow.py` made the take |
 | R6 blocks in each other | the bake's last lines | the deepest pair and how many frames are over 0.2 studs | under about 0.3 for a few frames is fine; more: look at that frame, the R15 usually has the same fault there |
+| R6 feet that hang | the bake's last lines | how far a block foot is over the floor while the R15's stands | up to about 0.1 studs for a frame or two is fine; more: the leg can't reach, look whether the hips are too high for the step |
+| R6 blocks turned sideways | the bake's last lines | how far a block's front is from where the R15's elbow or knee points | under 60 degrees is hardly seen; more for longer than a few frames: the shoe points sideways |
 | R6 reach (only `--r6 share`) | `qa.json` `reach_limited` | frames where an R6 leg couldn't reach its spot | normally 0; many: check the rigs file (the R6 `offset` property) |
 | Interpolation | `coach-audit.txt` `INTERPOLATION` | linear or constant keys | baked takes key every frame: expected |
 | Weapon in the body | `stab-check.json` | frames inside the body on the saved scene, deepest in % of body height | 0, apart from a support hand on its handguard; any other: rerun the weapon pass (it runs the turn out of the body last) |

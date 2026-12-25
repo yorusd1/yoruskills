@@ -231,6 +231,7 @@ WANT = SPINE + [a + s for s in "LR" for a in ARM + LEG]
 
 
 def run(path, cols, rows, weapon=0):
+    name = os.path.splitext(path)[0]                             # .png, .jpg, .jpeg, .webp: the files beside it carry its name
     im = cv2.imread(path)
     h, w = im.shape[:2]
     boxes = grid(cols, rows, w, h)
@@ -253,7 +254,7 @@ def run(path, cols, rows, weapon=0):
         hs.append(max(y) - min(y) if len(y) > 8 else 0)
     H = float(np.percentile(hs, 85))
     found = list(pool.map(lambda a: read(a[0], r0, H, weapon, a[1]), zip(labs, Ds)))
-    fix = json.load(open(path[:-4] + ".fix.json")) if os.path.exists(path[:-4] + ".fix.json") else {}
+    fix = json.load(open(name + ".fix.json")) if os.path.exists(name + ".fix.json") else {}
     js = dict(sheet=path, size=[w, h], cols=cols, rows=rows, disc_radius=round(r0, 2), height=round(H, 1), cells=[])
     res = []
     for i, ((x0, y0, x1, y1), l) in enumerate(zip(boxes, labs)):
@@ -281,10 +282,10 @@ def run(path, cols, rows, weapon=0):
         js["cells"].append(dict(points=g, missing=miss, sure=s))
         res.append(g)
         print(i + 1, "discs", len(D), "| missing", ",".join(miss) or "-", "|", {k: v for k, v in s.items()}, ("| weapon points %d" % len(g.get("weapon", []))) if weapon else "")
-    json.dump(js, open(path[:-4] + ".points.json", "w"), indent=0)
+    json.dump(js, open(name + ".points.json", "w"), indent=0)
     o = drawn(im, boxes, res, scale=w / 2720)
     k = min(1.0, 2560 / o.shape[1])
-    cv2.imwrite(path[:-4] + ".read.jpg", cv2.resize(o, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 88])
+    cv2.imwrite(name + ".read.jpg", cv2.resize(o, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 88])
     print(f"disc radius {r0:.1f}, standing height {H:.0f} pixels")
     return js
 

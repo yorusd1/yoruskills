@@ -67,17 +67,18 @@ class Read(unittest.TestCase):
                 cv2.circle(im, tuple(int(round(x)) for x in v), 9, (30, 30, 30), -1, cv2.LINE_AA)
                 cv2.circle(im, tuple(int(round(x)) for x in v), 7, col[k], -1, cv2.LINE_AA)
             true.append(pts)
-        with tempfile.TemporaryDirectory() as d:
-            f = os.path.join(d, "sheet.png")
-            cv2.imwrite(f, im)
-            r = subprocess.run([sys.executable, str(HERE / "read_key_sheet.py"), f, "2", "1"], capture_output=True, text=True)
-            self.assertEqual(r.returncode, 0, r.stderr[-600:])
-            got = json.load(open(os.path.join(d, "sheet.points.json")))["cells"]
-            self.assertTrue(os.path.exists(os.path.join(d, "sheet.read.jpg")))
-        far = [np.hypot(*np.subtract(g["points"][k], t[k])) for g, t in zip(got, true) for k in t if k in g["points"]]
-        self.assertGreater(len(far), .9 * 2 * len(P))
-        self.assertLess(np.median(far), 2.0)
-        self.assertLess(np.mean(np.array(far) > 6), .1)
+        for ending in (".png", ".jpeg"):                              # the files beside the sheet carry its name, whatever its ending is
+            with self.subTest(ending), tempfile.TemporaryDirectory() as d:
+                f = os.path.join(d, "sheet" + ending)
+                cv2.imwrite(f, im)
+                r = subprocess.run([sys.executable, str(HERE / "read_key_sheet.py"), f, "2", "1"], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stderr[-600:])
+                got = json.load(open(os.path.join(d, "sheet.points.json")))["cells"]
+                self.assertTrue(os.path.exists(os.path.join(d, "sheet.read.jpg")))
+                far = [np.hypot(*np.subtract(g["points"][k], t[k])) for g, t in zip(got, true) for k in t if k in g["points"]]
+                self.assertGreater(len(far), .9 * 2 * len(P))
+                self.assertLess(np.median(far), 2.0)
+                self.assertLess(np.mean(np.array(far) > 6), .1)
 
 
 if __name__ == "__main__":

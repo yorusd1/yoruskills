@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(HERE / "scripts"), str(HERE / "workspace" / "work" / "r6_follow")]
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(HERE / "scripts"), str(HERE / "workspace" / "work" / "r6_follow")]
 import r6_follow as r6
 
 AT = {"LowerTorso": (0, 0, 2.0), "UpperTorso": (0, 0, 2.4), "Head": (0, 0, 4.0), "UpperArm": (1, 0, 3.763), "LowerArm": (1.5, 0, 3.035), "Hand": (1.5, 0, 2.275), "UpperLeg": (.5, 0, 2.0), "LowerLeg": (.5, 0, 1.178), "Foot": (.5, 0, .252)}
@@ -105,20 +105,53 @@ class Rule(unittest.TestCase):
             self.assertLess(miss, most)
         self.assertGreater(np.linalg.norm(e["Left Arm"] - q["Left Arm"]["far"][0]), .1)        # they still move out
 
-    def test_a_block_doesnt_turn_about_its_own_line(self):
-        """The R15's forearm rolls 120 degrees while the arm swings a little: the block goes with the swing, not with the roll."""
-        n = 24
-        P, W = body(arm=70, elbow=20, n=n)
-        at = {"LowerArm": W["RightLowerArm"][0], "Hand": W["RightHand"][0]}
-        for i in range(n):
-            t = np.radians(120 * i / (n - 1))
-            c, s = np.cos(t), np.sin(t)
-            for part, R in at.items():
-                W["Right" + part][i] = R @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    def roll(self, degrees):
+        """The R15's right forearm turns about its own line, so many degrees at each frame, and nothing else moves."""
+        P, W = body(arm=70, elbow=20, n=len(degrees))
+        for part in ("RightLowerArm", "RightHand"):
+            for i, d in enumerate(np.radians(degrees)):
+                c, s = np.cos(d), np.sin(d)
+                W[part][i] = W[part][i] @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+        return P, W
+
+    def test_a_block_doesnt_spin_with_the_forearm(self):
+        """The forearm rolls 120 degrees within 8 frames and stays: the block's front comes after it, but slowly."""
+        P, W = self.roll(120 * np.clip((np.arange(130) - 60) / 8, 0, 1))
+        p, w = r6.follow_rule(P, W)
+        off, spin = r6.turned(p, w, P, W)["Right Arm"]
+        self.assertLess(abs(spin).max(), 15 / 3)                        # the forearm does 15 degrees a frame
+        self.assertLess(max(abs(off[0]), abs(off[-1])), 12)
+
+    def test_a_roll_out_and_back_leaves_the_block_alone(self):
+        P, W = self.roll(90 * np.sin(np.pi * np.clip((np.arange(60) - 25) / 8, 0, 1)))
         p, w = r6.follow_rule(P, W)
         x = w["Right Arm"][:, :, 0]
-        self.assertLess(np.degrees(np.arccos(np.clip((x[1:] * x[:-1]).sum(1), -1, 1))).max(), 1)
-        self.assertLess(np.degrees(np.arccos(np.clip(x[0] @ x[-1], -1, 1))), 3)
+        self.assertLess(np.degrees(np.arccos(np.clip(x @ x[0], -1, 1))).max(), 25)
+
+    def kick_round(self, n=90):
+        """The left leg goes out to the side, high round to the front and down again; its knee points forward, then up, as a person's does."""
+        P, W = body(hip=5, knee=20, n=n)
+        left, front, up = np.array([1.0, 0, 0]), np.array([0, -1.0, 0]), np.array([0, 0, 1.0])
+        keys = [(15, -up, left), (25, left, up), (32, left + front + .5 * up, up), (39, front, left + .3 * up), (54, -up, left)]
+        f = np.arange(n)
+        at = [k[0] for k in keys]
+        line, wide = (r6.blur(np.stack([np.interp(f, at, [r6.norm(k[j])[i] for k in keys]) for i in range(3)], 1), 1.5) for j in (1, 2))
+        R = r6.block(r6.norm(line), r6.orth(wide, r6.norm(line)))
+        for part in ("UpperLeg", "LowerLeg", "Foot"):
+            i = slice(12, 58)
+            P["Left" + part][i] = P["LeftUpperLeg"][i] + r6.mv(R[i], np.array(AT[part], float) - AT["UpperLeg"])
+            W["Left" + part][i] = R[i]
+        return P, W
+
+    def test_shoes_point_forward_again_after_a_kick(self):
+        """That way round alone turns a block that is only carried along by a quarter. A bare block looks the same then, a shoe doesn't."""
+        P, W = self.kick_round()
+        p, w = r6.follow_rule(P, W)
+        off, spin = r6.turned(p, w, P, W)["Left Leg"]
+        self.assertGreater(P["LeftFoot"][24:42, 2].min(), 1.5)          # it was a kick
+        self.assertLess(abs(off[65:]).max(), 12)
+        self.assertLess(abs(off).max(), 60)
+        self.assertLess(abs(spin).max(), 9)
 
     def test_no_limb_hangs_in_the_air(self):
         for pose in (body(arm=90), body(arm=170), body(hip=80, knee=10), body(hip=100, knee=140)):
@@ -162,6 +195,149 @@ class Rule(unittest.TestCase):
         self.assertLess(p["Torso"][0, 2], 3 - .15)                                          # and is still lower than standing
         for k in r6.LEGS:
             self.assertLess(np.linalg.norm(tops(p, w)[k]), 1.25, k)
+
+    def on_its_toes(self, lift, n=24):
+        """The left foot stands on its toes, its heel well up under a nearly upright shin; lift: how high that foot is in the air."""
+        P, W = body(hip=10, knee=30, n=n)
+        for part in ("UpperLeg", "LowerLeg", "Foot"):                  # the right leg stands flat under the body
+            Q, V = body(n=n)
+            P["Right" + part], W["Right" + part] = Q["Right" + part], V["Right" + part]
+        W["LeftFoot"] = np.repeat(rx(50)[None], n, 0)
+        z = r6.foot_low(P, W, "Left")
+        P["LeftFoot"] = P["LeftFoot"] + np.outer(lift - z, [0, 0, 1.0])
+        return P, W
+
+    def stretch(self, bend, **how):
+        rows = [body(arm=60, elbow=e, n=1) for e in bend]
+        return r6.follow_rule(*({k: np.concatenate([r[i][k] for r in rows]) for k in rows[0][i]} for i in (0, 1)), **how)
+
+    def test_a_quick_stretch_doesnt_flick_the_block(self):
+        bend = [95] * 10 + [60, 15, 15, 60] + [95] * 10                            # an elbow that opens and closes within four frames, as in the middle of a cut
+        (p, w), (q, v) = self.stretch(bend, ease=0), self.stretch(bend)
+        corner = lambda R: np.linalg.norm(R[2:, :, 2] - 2 * R[1:-1, :, 2] + R[:-2, :, 2], axis=1).max()
+        for k in r6.ARMS:
+            self.assertLess(corner(v[k]), .6 * corner(w[k]), k)
+            self.assertLess(np.linalg.norm((p[k] - w[k][:, :, 2] * r6.L) - (q[k] - v[k][:, :, 2] * r6.L), axis=1).max(), .01, k)      # the hand stays on its way
+
+    def test_a_slow_stretch_is_left_alone(self):
+        bend = np.concatenate([np.linspace(95, 15, 20), np.linspace(15, 95, 20)])
+        (p, _), (q, _) = self.stretch(bend, ease=0), self.stretch(bend)
+        for k in r6.ARMS:
+            self.assertLess(np.linalg.norm(p[k] - q[k], axis=1).max(), .10, k)
+
+    def test_a_top_doesnt_dart_about(self):
+        bend = [95] * 10 + [70, 100, 72, 98, 75, 95] + [95] * 10                      # an elbow that trembles
+        rows = [body(arm=60, elbow=e, n=1) for e in bend]
+        p, w, _ = r6.place(*({k: np.concatenate([r[i][k] for r in rows]) for k in rows[0][i]} for i in (0, 1)))
+        q, v = r6.calmed(p, w)
+        for k in r6.ARMS:
+            way = lambda p, w: np.einsum("nji,nj->ni", w["Torso"], p[k] - p["Torso"])
+            jump = lambda x: np.linalg.norm(x[2:] - 2 * x[1:-1] + x[:-2], axis=1).max()
+            self.assertLess(jump(way(q, v)), .7 * jump(way(p, w)), k)                    # the rest is the hand going to and fro
+            self.assertLess(np.linalg.norm((p[k] - w[k][:, :, 2] * r6.L) - (q[k] - v[k][:, :, 2] * r6.L), axis=1).max(), .01, k)      # the hand stays on its way
+
+    def test_what_lasts_is_kept_what_is_over_at_once_isnt(self):
+        ramp = np.array([.2, .5, .8])
+        long = np.concatenate([np.zeros(20), ramp, np.ones(15), ramp[::-1], np.zeros(20)])
+        short = np.concatenate([np.zeros(20), ramp, np.ones(2), ramp[::-1], np.zeros(20)])
+        self.assertLess(abs(r6.lasting(long, 9) - long).max(), 1e-9)
+        self.assertLess(r6.lasting(short, 9).max(), .21)
+
+    def left_leg(self, hip, knee):
+        """The left leg goes its own way, a hip and a knee angle for each frame; the right one stands."""
+        rows = []
+        for h, k in zip(hip, knee):
+            P, W = body(hip=5, knee=20, n=1)
+            Q, V = body(hip=h, knee=k, n=1)
+            for part in ("UpperLeg", "LowerLeg", "Foot"):
+                P["Left" + part], W["Left" + part] = Q["Left" + part] - Q["LowerTorso"] + P["LowerTorso"], V["Left" + part]
+            rows.append((P, W))
+        return tuple({k: np.concatenate([r[i][k] for r in rows]) for k in rows[0][i]} for i in (0, 1))
+
+    def step(self, frames, n=60):
+        """The left foot is lifted behind the body and put down again within that many frames."""
+        u = np.sin(np.pi * np.clip((np.arange(n) - 25) / frames, 0, 1))
+        return self.left_leg(5 - 5 * u, 20 + 75 * u)
+
+    def landing(self, frames, n=60):
+        """A kicking leg comes down within that many frames."""
+        u = 1 - np.clip((np.arange(n) - 25) / frames, 0, 1)
+        return self.left_leg(5 + 60 * u, 20 + 10 * u)
+
+    def test_a_small_step_doesnt_flick_the_leg(self):
+        P, W = self.step(6)
+        far = lambda p, w: np.linalg.norm(p["Left Leg"] - w["Left Leg"][:, :, 2] * r6.L - P["LeftFoot"] - r6.mv(W["LeftFoot"], (0, 0, -.252)), axis=1).max()
+        q, v = r6.follow_rule(P, W)
+        was, r6.SHORT, r6.SOON = (r6.SHORT, r6.SOON), 0, 0
+        try:
+            p, w = r6.follow_rule(P, W)
+        finally:
+            r6.SHORT, r6.SOON = was
+        self.assertGreater(far(p, w), far(q, v) + .1)                   # without it the block's foot reaches past the R15's for a moment
+        self.assertLess(far(q, v), .35)
+        self.assertEqual(r6.flicks(P, W, q, v), [])
+
+    def test_a_fast_landing_doesnt_drop_the_foot(self):
+        P, W = self.landing(6)
+        off = lambda p, w: p["Left Leg"] - w["Left Leg"][:, :, 2] * r6.L - P["LeftFoot"] - r6.mv(W["LeftFoot"], (0, 0, -.252))
+        jump = lambda p, w: np.linalg.norm(np.diff(off(p, w), axis=0), axis=1).max()        # how far the block's foot leaves the shoe's way within one frame
+        q, v = r6.follow_rule(P, W)
+        was, r6.SOON = r6.SOON, 0
+        try:
+            p, w = r6.follow_rule(P, W)
+        finally:
+            r6.SOON = was
+        self.assertLess(jump(q, v), .7 * jump(p, w))
+
+    def test_a_flick_is_told(self):
+        P, W = body(hip=5, knee=20, n=30)
+        p, w = r6.follow_rule(P, W)
+        self.assertEqual(r6.flicks(P, W, p, w), [])
+        w["Left Leg"][15] = rx(20) @ w["Left Leg"][15]
+        self.assertEqual([(k, i) for k, i, _ in r6.flicks(P, W, p, w)], [("Left Leg", 15)])
+
+    def test_a_real_step_is_left_alone(self):
+        P, W = self.step(24)
+        p, w = r6.follow_rule(P, W)
+        was, r6.SHORT = r6.SHORT, 0
+        try:
+            q, v = r6.follow_rule(P, W)
+        finally:
+            r6.SHORT = was
+        self.assertLess(max(np.linalg.norm(p[k] - q[k], axis=1).max() for k in r6.PARTS), .02)
+
+    def test_a_foot_on_its_toes_stands_on_the_floor(self):
+        P, W = self.on_its_toes(np.zeros(24))
+        (p, w), (q, v) = r6.follow_rule(P, W, hip_gap=0), r6.follow_rule(P, W)
+        self.assertGreater(r6.lowest(p["Left Leg"], w["Left Leg"]).max(), .1)              # without this step it hangs
+        self.assertLess(r6.lowest(q["Left Leg"], v["Left Leg"]).max(), .06)
+        self.assertGreater(r6.lowest(q["Left Leg"], v["Left Leg"]).min(), -.01)
+
+    def test_a_foot_in_the_air_is_let_go(self):
+        P, W = self.on_its_toes(np.full(24, .6))
+        (p, w), (q, v) = r6.follow_rule(P, W, hip_gap=0), r6.follow_rule(P, W)
+        self.assertLess(abs(p["Left Leg"] - q["Left Leg"]).max(), 1e-6)
+
+    def test_the_leg_stays_at_its_hip(self):
+        P, W = self.on_its_toes(np.zeros(24))
+        for part in ("LowerTorso", "UpperTorso", "Head"):              # hips so high that the block can't reach the floor
+            P[part] = P[part] + [0, 0, .9]
+        p, w = r6.follow_rule(P, W)
+        for k in r6.LEGS:
+            q = (r6.shell() @ w[k][0].T + p[k][0] - p["Torso"][0]) @ w["Torso"][0]
+            self.assertLess(np.linalg.norm(np.maximum(abs(q) - r6.BOX["Torso"], 0), axis=1).min(), .19, k)
+
+    def test_the_body_sinks_after_a_leg_that_is_too_short(self):
+        P, W = self.on_its_toes(np.zeros(60), 60)
+        for part in ("LowerTorso", "UpperTorso", "Head"):
+            P[part][20:40] = P[part][20:40] + [0, 0, .5]
+        p, w = r6.follow_rule(P, W)
+        plain, _ = r6.follow_rule(P, W, hip_gap=0)
+        gone = plain["Torso"][:, 2] - p["Torso"][:, 2]
+        self.assertGreater(gone[25:35].min(), .05)
+        self.assertLess(gone.max(), .26)
+        self.assertLess(abs(np.diff(gone)).max(), .04)                 # slowly
+        self.assertGreater(min(r6.lowest(p[k], w[k]).min() for k in r6.LIMBS), -.01)
 
     def test_depth_of_boxes(self):
         I = np.eye(3)[None]

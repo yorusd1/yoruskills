@@ -41,6 +41,12 @@ Fitting curves to a dense motion: hold the fit to the frames and to the moments 
 more tolerance, not none. Two keys in neighbouring frames tie each other's handles: when the way between them is off, a key on the
 frame before and one on the frame after set them free.
 
+## A block leg that flips
+
+Where a foot is lifted only a little, the R6 rule changes between standing and in the air and back, and the block can flip by up
+to 41 degrees in one picture. The check may not name it. Give such a step one even turn: the sole goes straight to its new place,
+the block swings over it.
+
 ## First-person arms
 
 Hands that fill the screen show a twitch five times smaller. Give the check the height of what the camera sees where the hands

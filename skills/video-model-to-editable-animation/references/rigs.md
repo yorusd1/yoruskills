@@ -35,6 +35,8 @@ Fit the reference to the R15 (or another jointed body) first and take the R6 fro
 5. Don't copy the forearm's turn about its own line. Carry the block along with the limb's direction, or it spins during a fast punch.
 6. Where blocks sit in each other, turn the limb a little about its own hand or sole (arm 48 degrees at most, leg 16), shared out over neighbouring frames. Keep every corner over the floor. When a hand ends up inside a lifted thigh, raise the whole arm first (0.45 studs at most).
 7. Close gaps: no limb hangs more than about 0.08 studs off the torso.
+8. Put every standing foot on the floor. On its toes the R15's heel is up, and a block that ends at the middle of that sole hangs. Send the block straight down until its lowest corner touches, let go as the foot rises, and keep its top within 0.17 studs of the torso (`--hip-gap`). Where the leg is still too short the body sinks, 0.25 studs at most.
+9. Keep every block's front where the R15's knee or elbow points. A bare block looks the same after a quarter turn, a block with a shoe or a sleeve on it doesn't. Look at it on a dressed body, or paint one side of the block.
 
 A fixed percentage of the way to the elbow or knee doesn't do this. It is there already at a slight bend, so a guard looks no more bent than a hanging arm, and at 80 to 100 percent the block aims from the elbow with twice the forearm's length, so the hand flies up to a stud past its place.
 

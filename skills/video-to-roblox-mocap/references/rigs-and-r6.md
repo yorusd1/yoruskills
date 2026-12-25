@@ -75,6 +75,11 @@ An R6 limb is one stiff block, so everything that reads as "bending" comes from 
    neighbouring frames: an arm by 48 degrees at most, a leg by 16. No corner goes under the floor. Where a hand sits in a
    lifted thigh the whole arm rises first (0.45 studs at most): turning would flip its top up like a wing.
 7. **No limb hangs in the air.** Gaps wider than 0.08 studs between a limb's block and the torso are closed; a trace can come back when blocks part.
+8. **Every standing foot is on the floor.** On its toes the R15's heel is up, and a block that ends at the middle of that sole hangs.
+   The block goes straight down until its lowest corner touches, lets go as the foot rises, and keeps its top within 0.17 studs
+   of the torso (`--hip-gap`). Where the leg is still too short the body sinks, 0.25 studs at most.
+9. **A block's front points where the R15's knee or elbow points.** A bare block looks the same after a quarter turn, a block
+   with a shoe or a sleeve on it doesn't. Look at it on a dressed body, or paint one side of the block.
 
 **Why not a fixed percentage.** The older rule sends an arm's top 50% of the way to the elbow and a leg's 60% to the knee,
 whatever the bend. The top is there already at 20 degrees, so a guard moves it no further than a slightly bent arm: too much

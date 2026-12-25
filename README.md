@@ -17,6 +17,7 @@ A collection of Codex skills for building game assets in Blender and ZBrush and 
 | Component proportions for buildings, household objects, and vehicles | [Capybala object anatomy](skills/capybala-object-anatomy/SKILL.md) |
 | A tree with game-ready foliage | [Low-poly tree generation](skills/lowpoly-tree-generation/SKILL.md) |
 | Painted and physically based surfaces | [UV-guided texturing](skills/uv-guided-texturing/SKILL.md) |
+| A game animation from one sentence, with no mocap and no video, on Roblox R15, R6 and Unreal's mannequin | [Prompt to Animation](skills/prompt-to-animation/SKILL.md) has an image model draw twelve key poses, then poses the rig and keys the rest by hand. See its [honest limits](skills/prompt-to-animation/README.md#honest-limits). |
 | Editable Blender keyframes from a video reference, a generated performance or key frames drawn by an image model, including realistic rigs and Roblox R15 and R6 | [Video to Editable Animation](skills/video-model-to-editable-animation/SKILL.md) uses a dressed overlay and checks legs, grips, contacts and timing. [Watch the workflow](https://youtu.be/ELTRgqyuwe4?t=373) |
 | Animation from a video (a clip, a YouTube link or an AI-generated one) on Roblox R15 and R6 or the UE5 mannequin, with held weapons | [Video to Roblox mocap](skills/video-to-roblox-mocap/SKILL.md), which includes keyframe-coach |
 | Stylized effects from concept art | [Stylized Niagara VFX](skills/stylized-niagara-vfx/SKILL.md) for Unreal Engine, with an [offline motion comparison viewer](skills/stylized-niagara-vfx/references/review.md) |
@@ -37,6 +38,16 @@ This one is made for Claude Code. Copy `skills/roblox-anime-character` into your
 It asks five things first: R15 or R6, muscular or blocky, how close to your picture in percent, the painting style and the image model. You approve the concept before anything is modeled.
 
 What was tested: one full blocky R15 character went through every step. A full muscular character, a full R6 character, the blink and the Roblox Studio script have not been tested yet. The [README](skills/roblox-anime-character/README.md) covers setup and limits.
+
+## Try Prompt to Animation
+
+This one is made for Claude Code. Copy four folders into your Claude skills folder: `skills/prompt-to-animation`, `skills/video-model-to-editable-animation`, `skills/video-to-roblox-mocap` and `skills/keyframe-coach`. It needs Blender 5 or newer and Python with numpy, scipy and opencv-python. Bring any image model for the key poses.
+
+> Use prompt-to-animation: a samurai draw cut, for R15, R6 and Unreal.
+
+It asks which bodies, what is in the hands, whether somebody gets hit and how long it should be. Then it shows you twelve drawn key poses, and you change what you don't like before anything is animated.
+
+What was tested: six finished moves were made this way and played in Roblox Studio and Unreal 5.8. The packed skill has not been run from the first sentence to the last frame yet. The [README](skills/prompt-to-animation/README.md) covers setup and limits.
 
 ## Try Yoru Game GUI
 

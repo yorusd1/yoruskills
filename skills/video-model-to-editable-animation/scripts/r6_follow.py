@@ -8,6 +8,11 @@
     --straight 35,45           up to this bend in degrees (elbow, knee) a limb stays straight and its top doesn't move
     --over 0.35                how far a straight arm reaches on past the R15's hand (studs)
     --both-hands               both hands hold one weapon: their two blocks move out together, so the grips keep their distance
+    --hip-gap 0.17             how far a leg's block may come off the torso so that its foot stands on the floor (studs; 0 = never)
+    --calm 2.5,1.5             over how many frames a top's place at its hip, and at its shoulder, is evened out (0,0 = not at all)
+    --ease 1.0                 how far a block's line is spread over the frames beside it, where it turns very fast (frames; 0 = not at all)
+    --short-step 9             a foot that is off the floor for fewer frames than this still counts as standing (0 = never)
+    --soon 3                   a leg changes from flying to standing this many frames before its foot is down, and back as many after (0 = at once)
     --leg 0.6 --arm 0.5        the two shares, only for --rule share
     --from F --to F            only these frames
     --label "text"             name of the new action
@@ -20,14 +25,25 @@ What the rule does, limb by limb and frame by frame:
      elbow bends, forward and up when a knee lifts, forward in a crouch while the torso comes down. The top goes a part of that way (--much),
      more with every degree, and all of it at 110 degrees (elbow) and 115 (knee).
   3. What the top doesn't go back, the hand goes further out (at most 0.55 studs), so punches and kicks reach further. A sole that stands
-     on the floor stays where the R15's is.
+     on the floor stays where the R15's is. A small step counts as standing (--short-step): its foot just goes where the R15's goes. Else
+     the block would change to a flying leg, which reaches on past the foot, and back again within a few frames, and flick. And the change
+     to standing begins a few frames before the foot is down (--soon): a fast foot covers the last bit in one frame, and the block's foot
+     fell half a stud in it.
   4. The body rises until slightly bent legs are nearly straight under it and none of them sits deep in it.
-  5. A block doesn't turn about its own line. The R15's forearm turns with the elbow, and a block that copied it would spin while the arm
-     hardly moves. It is carried along with the limb's direction instead and comes only slowly to where its sides stand upright; a leg's
-     block follows the foot while that stands on the floor.
+  5. A block doesn't spin about its own line. The R15's forearm turns with the elbow, and a block that copied it would spin while the arm
+     hardly moves. It is carried along with the limb's direction instead, and its front comes only slowly to where the R15's elbow or knee
+     points; a leg that stands on the floor is there sooner. So shoes and knees keep pointing forward: a bare block looks the same after a
+     quarter turn, one with a shoe on it doesn't. Nor does its top dart about at the shoulder or the hip: its place there is evened out
+     over a few frames (--calm). And where an elbow stretches and bends again within a few frames, as in the middle of a cut,
+     the block changes its line a little sooner and a little later than that (--ease). Hand and foot stay on their way.
+     Else a block jumps out and back within two frames, and that is seen as a twitch.
   6. Blocks that still sit in each other turn a little about their own hand or sole, smoothly over neighbouring frames: an arm by 48 degrees
      at most, a leg by 16. No corner goes under the floor. An arm whose hand sits in a lifted thigh rises as it is (at most 0.45 studs), so
      that its top doesn't flip up. Then no limb hangs in the air: at most 0.08 studs stay between its block and the torso.
+  7. A block foot stands wherever the R15's foot does. On its toes the R15's heel is up, and a block put at the middle of that sole would hang
+     over the floor. So the block goes straight down until its lowest corner is as low as the R15's, and lets go again as that foot rises.
+     It never leaves the torso by more than 0.17 studs for it (--hip-gap). Where that isn't enough the body sinks, by 0.25 studs at most,
+     slowly down and slowly up again; a hand on the floor stays there.
 
 It reads the R15 as it is evaluated (constraints and all), changes nothing on it, and writes a new action on the R6. The older one stays in
 the file. Only numpy is needed, which Blender brings.
@@ -50,6 +66,8 @@ ROOM = [("Left Arm", "Torso", .16), ("Right Arm", "Torso", .16), ("Left Leg", "T
         ("Left Arm", "Right Arm", .10), ("Right Arm", "Left Arm", .10), ("Left Leg", "Right Leg", .20), ("Right Leg", "Left Leg", .20),
         ("Left Arm", "Left Leg", .14), ("Right Arm", "Right Leg", .14), ("Left Arm", "Right Leg", .14), ("Right Arm", "Left Leg", .14)]
 MUCH = .80                                           # how much of the whole way a top goes at a deep bend
+SHORT, CALM = 9, (2.5, 1.5)                          # frames: a step this short counts as standing; how far a top's place at hip and shoulder is evened out
+SOON = 3                                             # frames: so long before a foot is down its leg begins to stand, and so long after it has left it still does
 ELBOW, KNEE = (35, 110), (45, 115)                   # degrees of bend: up to the first a limb stays straight, from the second on its top goes that much
 R15 = ["LowerTorso", "UpperTorso", "Head"] + [s + p for s in SIDE for p in ("UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot")]
 
@@ -172,10 +190,29 @@ def on_floor(far, a, R):
     return far + np.array([0, 0, 1.0]) * np.maximum(-low, 0)[:, None]
 
 
+def lasting(x, n):
+    """What comes and goes within fewer than n frames (an odd number) is left out; what lasts longer stays as it is."""
+    if n < 3 or len(x) <= 2 * n:
+        return x
+    for f in (np.min, np.max):
+        y = np.pad(x, n // 2, mode="edge")
+        x = f([y[i:len(x) + i] for i in range(n // 2 * 2 + 1)], 0)
+    return x
+
+
+def sooner(x, n):
+    """What goes up begins to do so n frames sooner, and what comes down does so n frames later, softly."""
+    if n < 1 or len(x) <= 2 * n + 1:
+        return x
+    y = np.pad(x, n, mode="edge")
+    return np.maximum(x, blur(np.max([y[i:len(x) + i] for i in range(2 * n + 1)], 0), n / 2))
+
+
 def standing(P, W, s, sole=.252):
-    """1 while a foot is on the floor, 0 in the air; a foot on its toes stands too."""
+    """1 while a foot is on the floor, 0 in the air; a foot on its toes stands too, and so does one that is up for less than SHORT frames. The
+    change begins SOON frames before a foot comes down."""
     z = np.minimum(*[(P[s + "Foot"] + mv(W[s + "Foot"], (0, y, -sole)))[:, 2] for y in (-.5, .5)])
-    return smooth((.45 - z) / .3)
+    return sooner(1 - lasting(1 - smooth((.45 - z) / .3), SHORT), SOON)
 
 
 def share_of(bend, span, much=1.0):
@@ -229,7 +266,7 @@ def place(P, W, sole=.252, much=MUCH, elbow=ELBOW, knee=KNEE, over=.35, over_leg
         foot = q["far"] + Z * (1 - s)[:, None]
         d = foot - (t0 + (whole_way(q, t0, Rt, False) - t0) * g[:, None])
         on = np.clip(L - np.linalg.norm(d, axis=1), 0, past) + over_leg * smooth((40 - q["bend"]) / 30)
-        a = between(d, between(foot - t0, foot - q["joint"], g), s)      # in the air the block runs from its top, on the floor from its sole
+        a = between(d, between(foot - t0, foot - q["joint"], g), blur(s, 2.0))      # in the air the block runs from its top, on the floor from its sole; it changes over softly, or a small step flips the block
         end[k] = foot + a * (on * (1 - s))[:, None]
         w[k] = block(a, q["wide"])
         p[k] = on_floor(end[k], a, w[k]) - a * L
@@ -343,36 +380,38 @@ def even(ref, w, stiff):
     return x
 
 
-def steady(w, P, W, sole=.252, arm=14.0, leg=4.0):
-    """Step 5: the limbs' turns without any turning about their own lines. A square block looks the same after a quarter turn, so the nearest counts."""
+def steady(w, P, W, sole=.252, arm=14.0, leg=4.0, fly=.2):
+    """Step 5: the blocks' turns about their own lines, evened out. They come in pointing where the R15's elbows and knees do, and follow those
+    slowly (arm, leg: over about that many frames; a leg in the air slower than one on the floor: fly)."""
     Rt, n = w["Torso"], len(w["Torso"])
     if n < 5:
         return w
     w = dict(w)
     for k in LIMBS:
         V = np.swapaxes(Rt, 1, 2) @ w[k]                              # as the torso sees it
-        a = -V[:, :, 2]
+        a, side = -V[:, :, 2], V[:, :, 0]
         F = np.empty((n, 3))                                          # one side of the block, carried along without turning
-        F[0] = V[0, :, 0]
+        F[0] = side[0]
         for i in range(1, n):
             F[i] = orth(turn_to(a[i - 1][None], a[i][None])[0] @ F[i - 1], a[i])
-        if k in ARMS:
-            side = np.cross(np.array([0, 0, 1.0]), a)
-            s = np.linalg.norm(side, axis=1)
-            side, g, stiff = side / np.maximum(s, 1e-6)[:, None], smooth((s - .35) / .4), arm
-        else:
-            side, g, stiff = V[:, :, 0], .01 + .99 * standing(P, W, k.split()[0], sole), leg
-        ref = np.degrees(np.arctan2(dot(np.cross(F, side), a), dot(F, side)))
-        last = None
-        for i in range(n):
-            if g[i] > .05 or last is None:
-                ref[i] += 0 if last is None else 90 * np.round((last - ref[i]) / 90)
-                last = ref[i]
-            else:
-                ref[i] = last
+        ref = np.degrees(np.unwrap(np.arctan2(dot(np.cross(F, side), a), dot(F, side))))
+        g, stiff = (np.ones(n), arm) if k in ARMS else (fly + (1 - fly) * standing(P, W, k.split()[0], sole), leg)
         t = even(ref, g, stiff) * D
         w[k] = Rt @ block(a, F * np.cos(t)[:, None] + np.cross(a, F) * np.sin(t)[:, None])
     return w
+
+
+def turned(p, w, P, W, sole=.252):
+    """For each limb and frame: how far the block's front is from where the R15's elbow or knee points, and how fast it turns about its own line."""
+    out, back = {}, np.swapaxes(w["Torso"], 1, 2)
+    for k, q in limb_points(P, W, sole).items():
+        a, x = -w[k][:, :, 2], w[k][:, :, 0]
+        side = orth(q["wide"], a)
+        b, y = mv(back, a), mv(back, x)
+        z = np.array([orth(turn_to(b[i - 1][None], b[i][None])[0] @ y[i - 1], b[i]) for i in range(1, len(b))]).reshape(-1, 3)
+        spin = np.degrees(np.arctan2(dot(np.cross(z, y[1:]), b[1:]), dot(z, y[1:])))
+        out[k] = np.degrees(np.arctan2(dot(np.cross(x, side), a), dot(x, side))), np.concatenate([[0], spin])
+    return out
 
 
 def shell(n=9):
@@ -401,7 +440,83 @@ def attached(p, w, most=.08, rounds=3):
     return p, w
 
 
-def follow_rule(P, W, much=MUCH, elbow=ELBOW, knee=KNEE, over=.35, both=None, sole=.252, high=(1.20, 1.45)):
+def calmed(p, w, hip=CALM[0], shoulder=CALM[1]):
+    """Step 5 too: a top's place at its hip or shoulder, as the torso sees it, is evened out over the frames beside it. Its far end stays."""
+    Rt, p, w = w["Torso"], dict(p), dict(w)
+    for k in LIMBS:
+        sigma = hip if k in LEGS else shoulder
+        if sigma <= 0 or len(Rt) < 7:
+            continue
+        far, h = p[k] - w[k][:, :, 2] * L, J[k] - J["Torso"]
+        u = blur(np.einsum("nji,nj->ni", Rt, p[k] - p["Torso"]) - h, sigma)
+        a = norm(far - p["Torso"] - mv(Rt, h + u))
+        w[k] = turn_to(-w[k][:, :, 2], a) @ w[k]
+        p[k] = on_floor(far, a, w[k]) - a * L
+    return p, w
+
+
+def eased(p, w, P, W, sole=.252, sigma=1.0):
+    """The end of step 5: a block's line, as the torso sees it, is spread over the frames beside it. Its far end stays where it is, and so
+    does a leg that stands on the floor."""
+    if sigma <= 0 or len(w["Torso"]) < 7:
+        return p, w
+    Rt, p, w = w["Torso"], dict(p), dict(w)
+    back = np.swapaxes(Rt, 1, 2)
+    for k in LIMBS:
+        far, a = p[k] - w[k][:, :, 2] * L, mv(back, -w[k][:, :, 2])
+        g = 1 - standing(P, W, k.split()[0], sole) if k in LEGS else np.ones(len(a))
+        b = norm(a * (1 - g[:, None]) + norm(blur(a, sigma)) * g[:, None])
+        w[k] = Rt @ turn_to(a, b) @ back @ w[k]
+        far = on_floor(far, -w[k][:, :, 2], w[k])
+        p[k] = far + w[k][:, :, 2] * L
+    return p, w
+
+
+def lowest(top, R):
+    """The lowest corner of a limb block's far end."""
+    return (top - R[:, :, 2] * L)[:, 2] - HALF * (np.abs(R[:, 2, 0]) + np.abs(R[:, 2, 1]))
+
+
+def foot_low(P, W, s, sole=.252):
+    """The lowest corner of the R15's foot: a foot on its toes stands on them."""
+    return np.min([(P[s + "Foot"] + mv(W[s + "Foot"], (x, y, -sole)))[:, 2] for x in (-HALF, HALF) for y in (-HALF, HALF)], 0)
+
+
+def feet_down(P, W, p, w, sole=.252, gap=.17, rise=.40, sigma=1.5, sink=.25):
+    """Step 7: a leg's block goes straight down until its foot is as low as the R15's. rise: over a foot this high in the air it has let go.
+    gap: its top doesn't come off the torso by more than this for it (a gap that is there already may stay). sink: how far the body may go
+    down after a leg that is still too short."""
+    if gap <= 0:
+        return dict(p), w
+    if sink > 0:
+        q, _ = feet_down(P, W, p, w, sole, gap, rise, sigma, 0)
+        left = np.max([np.where(foot_low(P, W, k.split()[0], sole) < .06, lowest(q[k], w[k]), 0) for k in LEGS], 0)
+        z = held(np.minimum(np.where(left > .05, left, 0), sink), 9, 6.0)
+        p = {k: v if k in LEGS else v - np.outer(z, [0, 0, 1.0]) for k, v in p.items()}
+        for k in ARMS:                                                # a hand on the floor stays there
+            p[k] = p[k] + np.outer(z * (1 - smooth(lowest(p[k], w[k]) / .5)), [0, 0, 1.0])
+    p = dict(p)
+    S, h, down = shell(), np.array(BOX["Torso"], float), np.array([0, 0, 1.0])
+
+    def off(top, R):
+        x = np.einsum("nij,kj->nki", R, S) + (top - p["Torso"])[:, None]
+        return np.linalg.norm(np.maximum(np.abs(np.einsum("nji,nkj->nki", w["Torso"], x)) - h, 0), axis=2).min(1)
+    for k in LEGS:
+        low, want = lowest(p[k], w[k]), np.maximum(foot_low(P, W, k.split()[0], sole), 0)
+        need = np.maximum(low - want, 0) * smooth((rise - want) / (rise - .06))
+        most = np.maximum(off(p[k], w[k]), gap)
+        a, b = np.zeros(len(need)), np.ones(len(need))                # halved nine times: the part of the way its hip allows
+        whole = off(p[k] - down * need[:, None], w[k]) <= most
+        for _ in range(9):
+            m = (a + b) / 2
+            ok = off(p[k] - down * (need * m)[:, None], w[k]) <= most
+            a, b = np.where(ok, m, a), np.where(ok, b, m)
+        need = np.where(whole, need, need * a)
+        p[k] = p[k] - down * np.minimum(blur(need, sigma), np.maximum(low, 0))[:, None]
+    return p, w
+
+
+def follow_rule(P, W, much=MUCH, elbow=ELBOW, knee=KNEE, over=.35, both=None, sole=.252, high=(1.20, 1.45), hip_gap=.17, ease=1.0, calm=CALM):
     """P, W: for every R15 part its joint and its turn away from the standing pose, one row a frame (studs; Z up, facing -Y).
     Back: the same for the six parts of the R6, placed by the points in J."""
     low = smooth((P["LowerTorso"][:, 2] - high[0]) / (high[1] - high[0]))
@@ -411,7 +526,10 @@ def follow_rule(P, W, much=MUCH, elbow=ELBOW, knee=KNEE, over=.35, both=None, so
     for _ in range(2):
         up = up + held_up(*place(P, W, up=up, **how)[:2])
     p, w, end = place(P, W, up=up, **how)
-    return attached(*clear(p, steady(w, P, W, sole), end, carry))
+    p, w = calmed(p, steady(w, P, W, sole), *calm)
+    p, w = attached(*eased(*clear(p, w, end, carry), P, W, sole, ease))
+    w = steady(w, P, W, sole, leg=2.5)                                # parting the blocks turns some of them about their own lines again
+    return feet_down(P, W, p, w, sole, hip_gap)
 
 
 def share_rule(P, W, leg=.6, arm=.5, sole=.252, grow=(4, 20)):
@@ -437,6 +555,27 @@ def share_rule(P, W, leg=.6, arm=.5, sole=.252, grow=(4, 20)):
 
 
 # ------------------------------------------------------------------------------------------------------------- numbers to read
+def flicks(P, W, p, w, sole=.252, least=8.0):
+    """Where a block goes out and comes back within a frame or two each way, by at least so many degrees and half as much again as the
+    R15's limb does (its line from shoulder to hand, or hip to sole): (limb, frame, degrees)."""
+    def back(a, k):
+        u, v = a[k:-k] - a[:-2 * k], a[2 * k:] - a[k:-k]
+        m, n = np.linalg.norm(u, axis=1), np.linalg.norm(v, axis=1)
+        return np.degrees(np.minimum(m, n)) * np.maximum(-dot(u, v) / np.maximum(m * n, 1e-9), 0)
+    out = []
+    for k, q in limb_points(P, W, sole).items():
+        line, own, seen = norm(q["far"] - P[k.replace(" ", "Upper")]), -w[k][:, :, 2], []
+        for j in (1, 2) if len(own) > 5 else ():
+            x, y = back(own, j), back(line, j)
+            for i in np.argsort(-x):
+                if x[i] < least:
+                    break
+                if x[i] > 1.5 * y[i] and all(abs(i + j - f) > 4 for _, f, _ in seen):
+                    seen.append((k, int(i + j), float(x[i])))
+        out += seen
+    return sorted(out, key=lambda q: -q[2])
+
+
 def report(P, W, p, w, sole=.252):
     """What to look at: how far each top travels, how deep blocks sit in each other, how far a planted foot moves."""
     rows = []
@@ -457,6 +596,15 @@ def report(P, W, p, w, sole=.252):
         rows.append(f"  {a} in {b}: {d:.2f} studs deep at most (frame {i} of the clip), {m} frames over 0.2")
     low = min((p[k][:, 2] - np.maximum(w[k][:, 2, 2], 0) * L - HALF * (np.abs(w[k][:, 2, 0]) + np.abs(w[k][:, 2, 1]))).min() for k in LIMBS)
     rows.append(f"  lowest corner of a limb: {low:.3f}")
+    for k in LEGS:                                                    # a foot that hangs where the R15 stands: what is left of it
+        z = np.where(foot_low(P, W, k.split()[0], sole) < .03, lowest(p[k], w[k]), 0)
+        rows.append(f"  {k}: its foot is at most {z.max():.2f} studs over the floor while the R15's stands (frame {int(z.argmax())} of the clip), {int((z > .1).sum())} frames over 0.1")
+    q = {k: (abs(a), abs(b)) for k, (a, b) in turned(p, w, P, W, sole).items()}
+    k, m = max(q, key=lambda n: q[n][0].max()), max(q, key=lambda n: q[n][1].max())
+    rows.append(f"  a block's front is at most {q[k][0].max():.0f} degrees from where the R15's elbow or knee points ({k}, frame {int(q[k][0].argmax())} of the clip); "
+                f"the fastest turn about its own line is {q[m][1].max():.1f} degrees a frame ({m}, frame {int(q[m][1].argmax())})")
+    f = flicks(P, W, p, w, sole)
+    rows.append("  blocks that go out and back within a few frames where the R15's limb doesn't: " + ("none" if not f else ", ".join(f"{k} at frame {i} ({d:.0f} degrees)" for k, i, d in f[:6]) + (f" and {len(f) - 6} more" if len(f) > 6 else "")))
     return "\n".join(rows)
 
 
@@ -575,8 +723,10 @@ def main(args):
         label = opt("--label", f"R6 share, legs {leg:.0%} arms {arm:.0%}")
     else:
         e, k = (float(x) for x in opt("--straight", f"{ELBOW[0]},{KNEE[0]}").split(","))
+        globals()["SHORT"], globals()["SOON"] = int(opt("--short-step", SHORT)), int(opt("--soon", SOON))
         p, w = follow_rule(P, W, float(opt("--much", MUCH)), (e, max(ELBOW[1], e + 40)), (k, max(KNEE[1], k + 40)), float(opt("--over", .35)),
-                           1.0 if "--both-hands" in args else None, ground)
+                           1.0 if "--both-hands" in args else None, ground, hip_gap=float(opt("--hip-gap", .17)), ease=float(opt("--ease", 1.0)),
+                           calm=[float(x) for x in opt("--calm", f"{CALM[0]},{CALM[1]}").split(",")])
         label = opt("--label", "R6 follow")
     act, off = write_r6(b, frames, p, w, label)
     made = limb_blocks(b, off)
