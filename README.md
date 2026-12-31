@@ -21,7 +21,7 @@ A collection of Codex skills for building game assets in Blender and ZBrush and 
 | A game animation from one sentence, with no mocap and no video, on Roblox R15, R6 and Unreal's mannequin | [Prompt to Animation](skills/prompt-to-animation/SKILL.md) has an image model draw twelve key poses, then poses the rig and keys the rest by hand. It also covers fights with real hits, movement sets, weapon holds and first-person swings. See its [honest limits](skills/prompt-to-animation/README.md#honest-limits). |
 | Editable Blender keyframes from a video reference, a generated performance or key frames drawn by an image model, including realistic rigs and Roblox R15 and R6 | [Video to Editable Animation](skills/video-model-to-editable-animation/SKILL.md) uses a dressed overlay and checks legs, grips, contacts and timing. [Watch the workflow](https://youtu.be/ELTRgqyuwe4?t=373) |
 | Animation from a video (a clip, a YouTube link or an AI-generated one) on Roblox R15 and R6 or the UE5 mannequin, with held weapons | [Video to Roblox mocap](skills/video-to-roblox-mocap/SKILL.md), which includes keyframe-coach |
-| Stylized effects from concept art | [Stylized Niagara VFX](skills/stylized-niagara-vfx/SKILL.md) for Unreal Engine, with an [offline motion comparison viewer](skills/stylized-niagara-vfx/references/review.md) |
+| Stylized effects for Unreal Engine, from one sentence or your concept art | [Stylized Niagara VFX](skills/stylized-niagara-vfx/SKILL.md) plans the effect, drafts it outside the engine, builds it in Niagara, films it and checks the frames. It includes an [offline motion comparison viewer](skills/stylized-niagara-vfx/references/review.md). |
 | A sword slash that follows your blade from guard to tip | [Sword Slash VFX](skills/sword-slash-vfx/SKILL.md) builds an elemental trail in Unreal Niagara and checks each marked cut. |
 | A finished Niagara effect in Roblox Studio | [Niagara to Roblox](skills/niagara-to-roblox/SKILL.md) records each layer, rebuilds it with meshes and sprites, and compares both versions from matching cameras. |
 
@@ -77,11 +77,19 @@ The [scene checks](skills/video-model-to-editable-animation/references/readback.
 
 ## Try Stylized Niagara VFX
 
-Ask Codex to install `skills/stylized-niagara-vfx` from `yorusd1/yoruskills`. Attach your concept art, or tell Codex which image tool to use. Then describe one effect and how it should move.
+This one is made for Claude Code and Codex. In Claude Code, copy `skills/stylized-niagara-vfx` into your Claude skills folder. In Codex, ask it to install that folder from `yorusd1/yoruskills`. Then say in one sentence what you want. If you have concept art, a video reference or your own textures, give it those too.
+
+> /stylized-niagara-vfx Golden lightning crashes down from the sky, splits a standing stone in an arena and bursts outward.
+
+In Codex, start the same line with `$stylized-niagara-vfx`. You can also ask for more in one go:
 
 > Use $stylized-niagara-vfx to build a ring of wind that skips across water twice. Mark both splash points first. Show me the result from the side and from behind the player.
 
-The optional [overlay tool](skills/stylized-niagara-vfx/references/review.md) needs Python 3, NumPy and OpenCV with video and WebP support. Its generated HTML contains the art and video frames you supply. Keep the review private unless you have permission to share those assets.
+It needs Unreal Engine 5 with Niagara and a way for your agent to work in the editor, such as an Unreal MCP connector or Unreal's Python scripting. The skill brings no connector and no textures. Its scripts need Python 3, NumPy and OpenCV with video and WebP support. They draw a quick draft without the engine, make burn-out fields for flames, lay film frames in rows and count flashes.
+
+What was tested: Claude Code got the sentence above, a texture pack, an empty arena with the stone in it, and working build and film tools for Unreal Engine 5.8. It made the lightning in four builds. The draft script and the list of shapes people see by chance were added after that test. Frame cost and use in a running game were not tested.
+
+The [overlay tool](skills/stylized-niagara-vfx/references/review.md) is optional. Its generated HTML contains the art and video frames you supply. Keep the review private unless you have permission to share those assets.
 
 ## Try Sword Slash VFX
 

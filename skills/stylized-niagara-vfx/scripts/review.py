@@ -1,8 +1,15 @@
 """Create a portable fixed-registration viewer and motion measurements from a local clip."""
-import argparse, base64, json, math
+import argparse, base64, hashlib, json, math
 from pathlib import Path
 import cv2
 import numpy as np
+
+def fingerprint(path):
+    digest=hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda:stream.read(1<<20),b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 def image_url(img):
     ok, data = cv2.imencode(".webp", img, [cv2.IMWRITE_WEBP_QUALITY, 93])
@@ -61,6 +68,16 @@ def run():
     fixed[~valid]=(49,42,37)
     outw = min(cw,a.width)
     outh = max(1,round(ch*outw/cw))
+    # Keep the decoded WebP set under 192 MiB even for a tall crop.
+    limit = 192*1024*1024
+    maximum = limit//(4*(a.count+1))
+    if outw*outh>maximum:
+        shrink=math.sqrt(maximum/(outw*outh))
+        outw=max(1,math.floor(shrink*outw))
+        outh=max(1,math.floor(shrink*outh))
+        if outw*outh>maximum:
+            p.error("Extreme aspect ratio. Choose a smaller crop or fewer frames.")
+        print(f"Reduced viewer panels to {outw}x{outh} to limit decoded preview memory.")
     def pack(img):
         return image_url(cv2.resize(img,(outw,outh),interpolation=cv2.INTER_AREA))
     def stats(img):
@@ -86,6 +103,9 @@ def run():
     cap.release()
     report=dict(source=a.clip.name,concept=a.art.name,decoded_size=[w,h],fps=fps,first=a.start,
                 key=a.start+a.key,crop=[x,y,cw,ch],viewer_size=[outw,outh],art_to_crop=mat.tolist(),
+                art_size=list(ref.shape[1::-1]),art_anchor=a.art_anchor,film_anchor=a.film_anchor,
+                concept_sha256=fingerprint(a.art),source_sha256=fingerprint(a.clip),
+                decoded_preview_bytes=(a.count+1)*outw*outh*4,
                 valid_pct=round(100*float(valid.mean()),3),reference=stats(fixed),samples=rows)
     data=dict(fps=fps,key=a.key,start=a.start,width=outw,height=outh,ref=pack(fixed),frames=images)
     template=Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")

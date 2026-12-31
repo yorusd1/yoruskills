@@ -13,6 +13,16 @@ Start with a deterministic clock in seconds, a fixed seed and a saved camera. Us
 | Ground | Surface-aligned crescent geometry, world-space contact and pressure, dust lifted by the event | Stable light, no rotating flat disk, no straight floor cut through the shape |
 | Fragments | Ballistic or flow-driven particles with drag, asymmetry, delayed spawn and staggered release | Avoid twin silhouettes, random confetti and long straight lines |
 
+Set the draw order by hand and write it down: what lies behind, the dark parts, the color, the white, then thin accents. Additive light over a white middle washes it out, a see-through glow over it dims it. Lay glow outside the shape. Premultiplied blending lets one layer carry both: its light is added, its cover hides what lies behind. The body is color times cover, the glow has no cover.
+
+Every emitter draws as a whole, in the order of its sort hint. Use a custom sort inside an emitter where its own pieces overlap. Sparks therefore lie over the dust of another emitter whatever their depth, so keep the two apart in the picture.
+
+Light that lies on a solid thing is pushed toward the camera, not outward along the faces, or it opens at every edge like a box. A line thinner than a pixel has to lose cover, not width or softness, or it falls into dots. A lamp that only grazes a flat side frays its shadow into teeth: turn the thing by a few degrees or move the lamp.
+
+A very large effect, such as a blast that fills the view, can be one camera-facing sheet whose shader intersects several nested domes along the view ray. Depth, parallax and a new drawing per frame then come from one clock. Compare against scene depth so that posts and bodies stand in front of it and inside it.
+
+Write particle code that stays portable: spell out `smoothstep` where the simulation language lacks it, and use a whole-number hash instead of `frac(sin(x) * 43758.5)`, which can collapse to zero on some cards. Leave loops, tables and `atan2` out of it.
+
 Use an isolated Niagara System per revision. In a script-driven pipeline stage a copy of the host, compile shaders and emitters, save assets, load them again, enumerate dependencies and run the saved system offscreen. An alternate implementation can use ordinary Niagara modules and material functions. A shader preview or a composed movie alone does not verify a system.
 
 ## Flipbook contract
@@ -37,9 +47,9 @@ Gate visibility before Start and after the last exposure. A clamped release stil
 ## Make the force legible
 
 - **Aura** — Keep the character readable through a broken, irregular envelope. Anchor the base, build scalloped crests at multiple radii, and cut through the glass during release. Separate the surge timing from individual flickers.
-- **Energy and beams** — Start at the source and open the body quickly. Preserve an overlapping, torn rim in the rear view and build a separate contact event. Avoid parallel filaments, stripe seams and a solid disk on the end. Follow the camera and origin rules of the ability.
+- **Energy and beams** — Start at the source and open the body quickly. Let source and beam flow into each other through a shield of leaning flames, and light the place with them. Preserve an overlapping, torn rim in the rear view and build a separate contact event. Avoid parallel filaments, stripe seams and a solid disk on the end. Follow the camera and origin rules of the ability.
 - **Ice and water** — Stagger facets along the actual front. Let chips catch light in short groups. Drag cold smoke along the floor. Check transmitted ground contrast through a water sheet, keep the foam broken and give the return splash its own trajectory.
-- **Slash** — Attach a held sweep to the measured base and tip paths over time. The first-person view may need its own projected path. An independent flying cut travels edge first and keeps the cutting plane readable from behind.
+- **Slash** — Settle the curve first, one clean arc in one plane, then make its edges wild with painted fire. Attach a held sweep to the measured base and tip paths over time. The first-person view may need its own projected path. An independent flying cut travels edge first and keeps the cutting plane readable from behind.
 - **Blast or collapse** — Check the unlit mass in two side views. Give each lobe a front and back, irregular gaps and distinct sizes. Detach embers and dust after the impulse. Track one smoke puff as it rises on fixed local axes. Cut holes through its interior, shear edges, then separate wisps. Never wrap smoke back into flame.
 - **Pull or vortex** — Make loose material show pickup, acceleration and release. Record a locked view in addition to a moving pass. Compare changes in the waist, crest and contact patch independently.
 
